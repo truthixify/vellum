@@ -15,17 +15,25 @@ import {
   CKBOOST_QUEST_REGISTRY,
   CKBOOST_QUEST_REGISTRY_V1,
   CKBOOST_QUEST_REGISTRY_V2,
+  CKBOOST_QUEST_REGISTRY_V3,
   CKBOOST_VERIFIED_PARTNER,
   scoreCkboostQuestHistory,
   type CkboostEligibleQuest,
 } from "./ckboost";
-import { VELLUM_REPUTATION_POLICY_V6, VELLUM_REPUTATION_POLICY_V7 } from "./policy";
-import { scoreReputation } from "./score";
+import {
+  VELLUM_REPUTATION_POLICY_V6,
+  VELLUM_REPUTATION_POLICY_V7,
+  VELLUM_REPUTATION_POLICY_V8,
+} from "./policy";
+import { parseReputationApiBody } from "./public-api";
+import { scoreReputation, scoreReputationV7 } from "./score";
 
 const DAY = 86_400;
 const EVALUATED_AT = 2_000_000_000;
-const TRUSTED_ISSUER = VELLUM_REPUTATION_POLICY_V7.github.issuerDids[0];
-const CKBOOST_ISSUER = VELLUM_REPUTATION_POLICY_V7.ckboost.issuerDids[0];
+const TRUSTED_ISSUER = VELLUM_REPUTATION_POLICY_V8.github.issuerDids[0];
+const CKBOOST_ISSUER = VELLUM_REPUTATION_POLICY_V8.ckboost.issuerDids[0];
+const FIBER_PRODUCT_CAMPAIGN_ID =
+  "0x279c0e333974713deec12ddb210bb787ae07ae54b884cbc141d26fe9f03ca450";
 
 type ClaimOptions = {
   id?: number;
@@ -423,7 +431,7 @@ function categoryScore(
   return result.categories.find((entry) => entry.id === category)!.score;
 }
 
-describe("vellum.reputation.v7", () => {
+describe("vellum.reputation.v8", () => {
   test("scores GitHub evidence only for tenure and recency", () => {
     const result = scoreReputation({
       claims: readResult([githubClaim()]),
@@ -432,7 +440,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v8",
       evaluatedAt: EVALUATED_AT,
       overall: { score: 200, maximum: 1_000 },
       categories: [
@@ -476,7 +484,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v8",
       overall: { score: 355 },
       categories: [
         { id: "technical", score: 75 },
@@ -699,7 +707,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v8",
       overall: { score: 360, maximum: 1_000 },
       categories: [
         { id: "technical", score: 0, maximum: 300 },
@@ -773,7 +781,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v8",
       overall: { score: 100, maximum: 1_000 },
       categories: [
         { id: "technical", score: 0 },
@@ -827,7 +835,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v8",
       overall: { score: 100, maximum: 1_000 },
       categories: [
         { id: "technical", score: 0 },
@@ -924,7 +932,7 @@ describe("vellum.reputation.v7", () => {
     }
   });
 
-  test("admits the Vellum Test Campaign only through registry v2 and policy v7", () => {
+  test("reproduces the Vellum Test Campaign score under registry v2 and policy v7", () => {
     const campaignTypeId = "0x3aee953b010d5861b521017839e9f137047756b81bbc1ac78d13d5c6e9f5c9ad";
     expect(
       CKBOOST_QUEST_REGISTRY_V1.quests.find(
@@ -942,7 +950,6 @@ describe("vellum.reputation.v7", () => {
       classification: "contribution",
     });
     if (!quest) throw new Error("Expected the Vellum Test Campaign quest in registry v2");
-    expect(CKBOOST_QUEST_REGISTRY).toBe(CKBOOST_QUEST_REGISTRY_V2);
     expect(VELLUM_REPUTATION_POLICY_V6.ckboost.registryVersion).toBe(
       CKBOOST_QUEST_REGISTRY_V1.version,
     );
@@ -950,7 +957,7 @@ describe("vellum.reputation.v7", () => {
       CKBOOST_QUEST_REGISTRY_V2.version,
     );
 
-    const result = scoreReputation({
+    const result = scoreReputationV7({
       claims: readResult([ckboostClaim({ id: 107, quest })]),
       evaluatedAt: EVALUATED_AT,
     });
@@ -980,6 +987,84 @@ describe("vellum.reputation.v7", () => {
         },
       ],
     });
+  });
+
+  test("re-evaluates existing Fiber Product Hackathon claims under v8 while preserving v7", () => {
+    const quests = CKBOOST_QUEST_REGISTRY.quests.filter(
+      (quest) => quest.campaignTypeId === FIBER_PRODUCT_CAMPAIGN_ID,
+    );
+    expect(CKBOOST_QUEST_REGISTRY).toBe(CKBOOST_QUEST_REGISTRY_V3);
+    expect(
+      quests.map(({ questId, questTitle, classification }) => [
+        questId,
+        questTitle,
+        classification,
+      ]),
+    ).toEqual([
+      [1, "Registration", "participation"],
+      [2, "Share your project details", "contribution"],
+      [3, "Project submission", "delivery"],
+    ]);
+    const claims = quests.map((quest) =>
+      ckboostClaim({
+        id: quest.questId,
+        quest,
+        issuedAt: 1_797_000_000,
+        completedAt: 1_796_999_900,
+      }),
+    );
+    const input = { claims: readResult(claims), evaluatedAt: EVALUATED_AT };
+    const previous = scoreReputationV7(input);
+    expect(previous).toMatchObject({
+      policyVersion: "vellum.reputation.v7",
+      overall: { score: 0 },
+      excludedEvidence: quests.map(() => ({ reason: "ineligible-quest" })),
+    });
+
+    const current = scoreReputation(input);
+    expect(current).toMatchObject({
+      policyVersion: "vellum.reputation.v8",
+      overall: { score: 40 },
+      excludedEvidence: [],
+    });
+    if (current.status !== "available") throw new Error("Expected an available score");
+    expect(current.evidence.map((item) => item.contributions.map(({ points }) => points))).toEqual([
+      [],
+      [20],
+      [20],
+    ]);
+    expect(categoryScore(current, "contribution")).toBe(40);
+    expect(categoryScore(current, "community")).toBe(0);
+    const subject = "did:ckb:omdrzidnxy3lrdrwc6bo4sll6zljhuar";
+    const body = { ok: true, version: "1", network: "ckb_testnet", subject, ...current };
+    expect(parseReputationApiBody(body, subject)).toMatchObject({ kind: "result", value: current });
+    expect(() =>
+      parseReputationApiBody({ ...body, policyVersion: previous.policyVersion }, subject),
+    ).toThrow();
+  });
+
+  test("excludes duplicate, unknown and untrusted Fiber Product Hackathon completions", () => {
+    const quest = CKBOOST_QUEST_REGISTRY.quests.find(
+      (entry) => entry.campaignTypeId === FIBER_PRODUCT_CAMPAIGN_ID && entry.questId === 2,
+    );
+    if (!quest) throw new Error("Expected the project details quest");
+    const result = scoreReputation({
+      claims: readResult([
+        ckboostClaim({ id: 1, quest }),
+        ckboostClaim({ id: 2, quest }),
+        ckboostClaim({ id: 3, quest: { ...quest, questId: 4 } }),
+        ckboostClaim({ id: 4, quest, issuerDid: TRUSTED_ISSUER }),
+      ]),
+      evaluatedAt: EVALUATED_AT,
+    });
+    expect(categoryScore(result, "contribution")).toBe(20);
+    if (result.status !== "available") throw new Error("Expected an available score");
+    expect(result.evidence).toHaveLength(1);
+    expect(result.excludedEvidence.map(({ reason }) => reason).sort()).toEqual([
+      "duplicate-completion",
+      "ineligible-quest",
+      "untrusted-issuer",
+    ]);
   });
 
   test("derives CKBoost depth and breadth boundaries from registered claim evidence", () => {
@@ -1103,7 +1188,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v8",
       overall: { score: 40 },
       categories: [
         { id: "technical", score: 0 },
@@ -1116,14 +1201,14 @@ describe("vellum.reputation.v7", () => {
     if (result.status !== "available") throw new Error("Expected an available score");
     expect(result.evidence).toHaveLength(2);
     expect(result.evidence.map((item) => item.contributions)).toEqual([
-      [{ category: "contribution", points: 20, ruleId: "ckboost-completion-history.v7" }],
-      [{ category: "contribution", points: 20, ruleId: "ckboost-completion-history.v7" }],
+      [{ category: "contribution", points: 20, ruleId: "ckboost-completion-history.v8" }],
+      [{ category: "contribution", points: 20, ruleId: "ckboost-completion-history.v8" }],
     ]);
     expect(result.evidence[0]).toMatchObject({
       issuerDid: CKBOOST_ISSUER,
       schemaId: "ckboost.quest.v1",
       ckboostQuest: {
-        registryVersion: "ckboost.eligible-quests.v2",
+        registryVersion: "ckboost.eligible-quests.v3",
         campaignTypeId: historicalQuest.campaignTypeId,
         questId: historicalQuest.questId,
         classification: "contribution",
@@ -1200,7 +1285,7 @@ describe("vellum.reputation.v7", () => {
     ).toBe(290);
     expect(
       result.evidence.find((item) => item.schemaId === "ckboost.quest.v1")?.contributions,
-    ).toEqual([{ category: "contribution", points: 10, ruleId: "ckboost-completion-history.v7" }]);
+    ).toEqual([{ category: "contribution", points: 10, ruleId: "ckboost-completion-history.v8" }]);
   });
 
   test("keeps participation visible and rejects untrusted, duplicate, and ineligible quests", () => {
@@ -1504,16 +1589,21 @@ describe("vellum.reputation.v7", () => {
   });
 
   test("returns unavailable when a trusted candidate issuer cannot be resolved", () => {
-    const result = scoreReputation({
+    const input = {
       claims: readResult([
         githubClaim({ issuerState: { status: "unavailable", reason: "indexer timeout" } }),
       ]),
       evaluatedAt: EVALUATED_AT,
-    });
+    };
 
-    expect(result).toMatchObject({
+    expect(scoreReputationV7(input)).toMatchObject({
       status: "unavailable",
       policyVersion: "vellum.reputation.v7",
+      error: { code: "issuer-state-unavailable" },
+    });
+    expect(scoreReputation(input)).toMatchObject({
+      status: "unavailable",
+      policyVersion: "vellum.reputation.v8",
       evaluatedAt: EVALUATED_AT,
       error: { code: "issuer-state-unavailable" },
     });
@@ -1557,6 +1647,9 @@ describe("vellum.reputation.v7", () => {
     );
     expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V6)).toBe(true);
     expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V7)).toBe(true);
+    expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V8)).toBe(true);
+    expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V8.ckboost)).toBe(true);
+    expect(Object.isFrozen(CKBOOST_QUEST_REGISTRY_V2.quests)).toBe(true);
     expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V7.categories)).toBe(true);
     expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V7.github)).toBe(true);
     expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V7.github.artifactRules)).toBe(true);

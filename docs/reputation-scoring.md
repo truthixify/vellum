@@ -5,7 +5,7 @@ public evidence, not a second reputation record: the service keeps no reputation
 not issue a score claim. Given the same accepted claims, policy version, and evaluation time, the
 result is identical.
 
-The active Testnet policy is `vellum.reputation.v7`. Policies v1 through v6 remain exported for
+The active Testnet policy is `vellum.reputation.v8`. Policies v1 through v7 remain exported for
 consumers that need to interpret older results; their meaning has not changed.
 
 ## Score model
@@ -13,7 +13,7 @@ consumers that need to interpret older results; their meaning has not changed.
 The score is an integer from 0 to 1000. Category caps are fixed and missing evidence remains zero;
 the result is never normalized around the categories a subject happens to have.
 
-| Category     |  Maximum | Evidence scored in v7                                                     |
+| Category     |  Maximum | Evidence scored in v8                                                     |
 | ------------ | -------: | ------------------------------------------------------------------------- |
 | Technical    |      300 | Accepted code-bearing GitHub work                                         |
 | Contribution |      300 | Accepted GitHub work and eligible CKBoost quest completions               |
@@ -133,12 +133,19 @@ rejected before contribution collection.
 ### CKBoost quest-completion history
 
 `ckboost.quest.v1` records a completed CKBoost quest after its approved reward or points claim is
-confirmed. Policy v7 accepts only the pinned schema hash from the trusted CKBoost issuer and only
-quests in `ckboost.eligible-quests.v2`. The registry is keyed by the stable
+confirmed. Policy v8 accepts only the pinned schema hash from the trusted CKBoost issuer and only
+quests in `ckboost.eligible-quests.v3`. The registry is keyed by the stable
 `(campaign_type_id, quest_id)` pair; campaign and quest titles remain display snapshots.
 
-Registry v2 adds quest 1 of `Vellum Test Campaign`, `Send the Vellum Dashboard Link`, as a
-`contribution` completion. Registry v1 remains exported so policy v6 results remain reproducible.
+Registry v3 adds [Show Me the Use Case: Fiber Network Product Hackathon](https://ckboost.netlify.app/campaign/0x279c0e333974713deec12ddb210bb787ae07ae54b884cbc141d26fe9f03ca450).
+Registration (quest 1) records participation for zero points. Sharing project details (quest 2)
+earns 10 points and project submission (quest 3) earns 20. The first scored quest in the campaign
+adds another 10, for up to 40 Contribution points before the caps below.
+
+Policy v8 evaluates eligible live Claim Cells even when CKBoost issued them before the policy
+update. A rewards-only transaction requires a separate portable claim from CKBoost to count.
+Policy v7 uses registry v2, which added the Vellum Test Campaign to registry v1. The existing
+public governance proposal uses v7 for voting weight.
 
 Eligible quests have one of three classifications:
 
@@ -171,7 +178,7 @@ well-formed `approval_tx_hash` and `reward_claim_tx_hash` values are required, a
 cannot be later than Claim Cell issuance.
 
 The trusted CKBoost issuer is responsible for reconstructing and confirming the approval and final
-reward-claim provenance before issuance. Policy v7 verifies the issuer DID and live controller
+reward-claim provenance before issuance. Policy v8 verifies the issuer DID and live controller
 state, validates the required references, and exposes both transaction hashes for audit. It does
 not independently decode CKBoost application transactions while scoring.
 
@@ -204,7 +211,7 @@ valid community claim remains visible accepted evidence with no direct contribut
 
 ## Trust and evidence selection
 
-Policy v7 trusts Vellum issuer `did:ckb:hlvxrdt3e7iwvuxdmbvejp6hc4yoo3no` for these schemas:
+Policy v8 trusts Vellum issuer `did:ckb:hlvxrdt3e7iwvuxdmbvejp6hc4yoo3no` for these schemas:
 
 | Schema                          | Hash                                                                 |
 | ------------------------------- | -------------------------------------------------------------------- |
@@ -269,7 +276,7 @@ wallet. The server selects the current Unix time and returns it as `evaluatedAt`
 the current-live-Cell endpoint to imply a historical chain snapshot.
 
 An available response returns HTTP `200` with the aggregate, all five categories, accepted
-evidence, excluded evidence, and `policyVersion: "vellum.reputation.v7"`. Discord community evidence
+evidence, excluded evidence, and `policyVersion: "vellum.reputation.v8"`. Discord community evidence
 includes the matching identity Claim reference, configured community names, join timestamps, and
 recognized roles. Telegram community evidence includes its matching identity Claim reference,
 configured community names, chat types, and current roles. GitHub contribution evidence includes

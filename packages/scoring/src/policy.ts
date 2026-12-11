@@ -28,11 +28,13 @@ import type {
   ReputationPolicyV5,
   ReputationPolicyV6,
   ReputationPolicyV7,
+  ReputationPolicyV8,
 } from "./types.js";
 import {
   CKBOOST_HISTORY_SCORING,
-  CKBOOST_QUEST_REGISTRY,
   CKBOOST_QUEST_REGISTRY_V1,
+  CKBOOST_QUEST_REGISTRY_V2,
+  CKBOOST_QUEST_REGISTRY_V3,
   CKBOOST_VERIFIED_PARTNER,
 } from "./ckboost.js";
 
@@ -456,9 +458,22 @@ export const VELLUM_REPUTATION_POLICY_V7 = freezePolicyV6({
     ...VELLUM_REPUTATION_POLICY_V6.ckboost,
     issuerDids: [...VELLUM_REPUTATION_POLICY_V6.ckboost.issuerDids],
     questSchema: { ...VELLUM_REPUTATION_POLICY_V6.ckboost.questSchema },
-    registryVersion: CKBOOST_QUEST_REGISTRY.version,
-    eligibleQuests: CKBOOST_QUEST_REGISTRY.quests,
+    registryVersion: CKBOOST_QUEST_REGISTRY_V2.version,
+    eligibleQuests: CKBOOST_QUEST_REGISTRY_V2.quests,
     completionUnits: { ...VELLUM_REPUTATION_POLICY_V6.ckboost.completionUnits },
     contributionRuleId: "ckboost-completion-history.v7",
   },
 } as const satisfies ReputationPolicyV7);
+
+export const VELLUM_REPUTATION_POLICY_V8 = freezePolicyV6({
+  ...VELLUM_REPUTATION_POLICY_V7,
+  version: "vellum.reputation.v8",
+  ckboost: {
+    ...VELLUM_REPUTATION_POLICY_V7.ckboost,
+    registryVersion: CKBOOST_QUEST_REGISTRY_V3.version,
+    eligibleQuests: CKBOOST_QUEST_REGISTRY_V3.quests,
+    contributionRuleId: "ckboost-completion-history.v8",
+  },
+} as const satisfies ReputationPolicyV8);
+
+export const VELLUM_REPUTATION_POLICY = VELLUM_REPUTATION_POLICY_V8;

@@ -5,7 +5,7 @@ import {
   telegramIdentitySchema,
   vellumSchemaRegistry,
 } from "@vellum/schemas";
-import { VELLUM_REPUTATION_POLICY_V7 } from "@vellum/scoring";
+import { VELLUM_REPUTATION_POLICY } from "@vellum/scoring";
 
 import {
   createEmptyClaimDraft,
@@ -25,16 +25,16 @@ const DID = "did:ckb:4kiidiczwthgxj7dltzkzopgbwu3v6jc";
 
 describe("claim issuance forms", () => {
   test("reports issuer recognition without treating it as issuance permission", () => {
-    const ckboostIssuer = VELLUM_REPUTATION_POLICY_V7.ckboost.issuerDids[0];
+    const ckboostIssuer = VELLUM_REPUTATION_POLICY.ckboost.issuerDids[0];
     const recognizedPairs = [
       [ckboostIssuer, "ckboost.quest.v1"],
-      [VELLUM_REPUTATION_POLICY_V7.github.issuerDids[0], "vellum.social.github.v1"],
-      [VELLUM_REPUTATION_POLICY_V7.github.issuerDids[0], "vellum.contribution.github.v1"],
-      [VELLUM_REPUTATION_POLICY_V7.discord.issuerDids[0], "vellum.social.discord.v1"],
-      [VELLUM_REPUTATION_POLICY_V7.discord.issuerDids[0], "vellum.community.discord.v1"],
-      [VELLUM_REPUTATION_POLICY_V7.telegram.issuerDids[0], "vellum.social.telegram.v1"],
-      [VELLUM_REPUTATION_POLICY_V7.telegram.issuerDids[0], "vellum.community.telegram.v1"],
-      [VELLUM_REPUTATION_POLICY_V7.bluesky.issuerDids[0], "vellum.social.bluesky.v1"],
+      [VELLUM_REPUTATION_POLICY.github.issuerDids[0], "vellum.social.github.v1"],
+      [VELLUM_REPUTATION_POLICY.github.issuerDids[0], "vellum.contribution.github.v1"],
+      [VELLUM_REPUTATION_POLICY.discord.issuerDids[0], "vellum.social.discord.v1"],
+      [VELLUM_REPUTATION_POLICY.discord.issuerDids[0], "vellum.community.discord.v1"],
+      [VELLUM_REPUTATION_POLICY.telegram.issuerDids[0], "vellum.social.telegram.v1"],
+      [VELLUM_REPUTATION_POLICY.telegram.issuerDids[0], "vellum.community.telegram.v1"],
+      [VELLUM_REPUTATION_POLICY.bluesky.issuerDids[0], "vellum.social.bluesky.v1"],
     ] as const;
 
     for (const [issuerDid, schemaId] of recognizedPairs) {
@@ -46,7 +46,7 @@ describe("claim issuance forms", () => {
     );
     expect(
       registeredSchemaIssuerRecognition(
-        VELLUM_REPUTATION_POLICY_V7.github.issuerDids[0],
+        VELLUM_REPUTATION_POLICY.github.issuerDids[0],
         "ckboost.quest.v1",
       ),
     ).toBe("unrecognized");

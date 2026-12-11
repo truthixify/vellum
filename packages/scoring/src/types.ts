@@ -144,6 +144,7 @@ export type ReputationPolicyV6 = ReputationPolicyV5 & {
 };
 
 export type ReputationPolicyV7 = ReputationPolicyV6;
+export type ReputationPolicyV8 = ReputationPolicyV7;
 
 export type ReputationClaimReference = {
   claimId?: string;

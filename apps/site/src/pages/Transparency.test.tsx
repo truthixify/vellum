@@ -43,7 +43,7 @@ describe("grant transparency page", () => {
     const html = renderToStaticMarkup(<Transparency />);
 
     expect(html).toContain('id="method"');
-    expect(html).toContain("vellum.reputation.v7");
+    expect(html).toContain("vellum.reputation.v8");
     expect(html).toContain("Known limitations");
     expect(html).toContain("https://dashboard.usevellum.xyz/reputation");
   });

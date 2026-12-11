@@ -361,7 +361,7 @@ function BuilderDocs() {
       <section id="score" className="docs-section">
         <h2>4. Understand the score</h2>
         <p>
-          Vellum applies the published <code>vellum.reputation.v7</code> policy to active evidence
+          Vellum applies the published <code>vellum.reputation.v8</code> policy to active evidence
           from explicitly trusted issuers. The report shows category points, accepted claims, and
           exclusions. It is one transparent interpretation, not a universal trust verdict.
         </p>
