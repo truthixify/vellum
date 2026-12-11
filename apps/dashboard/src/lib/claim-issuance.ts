@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import { didToArgs } from "@ckb-ccc/did-ckb";
 import type { VellumSchemaDefinition, VellumSchemaId } from "@vellum/schemas";
-import { VELLUM_REPUTATION_POLICY_V7 } from "@vellum/scoring";
+import { VELLUM_REPUTATION_POLICY } from "@vellum/scoring";
 
 export type ManifestFieldSchema = {
   type?: "object" | "array" | "string" | "integer";
@@ -40,14 +40,14 @@ const HEX_32_PATTERN = /^0x[0-9a-f]{64}$/;
 
 const RECOGNIZED_SCHEMA_ISSUER_DIDS: Readonly<Partial<Record<VellumSchemaId, readonly string[]>>> =
   {
-    "ckboost.quest.v1": VELLUM_REPUTATION_POLICY_V7.ckboost.issuerDids,
-    "vellum.social.github.v1": VELLUM_REPUTATION_POLICY_V7.github.issuerDids,
-    "vellum.contribution.github.v1": VELLUM_REPUTATION_POLICY_V7.github.issuerDids,
-    "vellum.social.discord.v1": VELLUM_REPUTATION_POLICY_V7.discord.issuerDids,
-    "vellum.community.discord.v1": VELLUM_REPUTATION_POLICY_V7.discord.issuerDids,
-    "vellum.social.telegram.v1": VELLUM_REPUTATION_POLICY_V7.telegram.issuerDids,
-    "vellum.community.telegram.v1": VELLUM_REPUTATION_POLICY_V7.telegram.issuerDids,
-    "vellum.social.bluesky.v1": VELLUM_REPUTATION_POLICY_V7.bluesky.issuerDids,
+    "ckboost.quest.v1": VELLUM_REPUTATION_POLICY.ckboost.issuerDids,
+    "vellum.social.github.v1": VELLUM_REPUTATION_POLICY.github.issuerDids,
+    "vellum.contribution.github.v1": VELLUM_REPUTATION_POLICY.github.issuerDids,
+    "vellum.social.discord.v1": VELLUM_REPUTATION_POLICY.discord.issuerDids,
+    "vellum.community.discord.v1": VELLUM_REPUTATION_POLICY.discord.issuerDids,
+    "vellum.social.telegram.v1": VELLUM_REPUTATION_POLICY.telegram.issuerDids,
+    "vellum.community.telegram.v1": VELLUM_REPUTATION_POLICY.telegram.issuerDids,
+    "vellum.social.bluesky.v1": VELLUM_REPUTATION_POLICY.bluesky.issuerDids,
   };
 
 const SCHEMA_PRESENTATION: Record<VellumSchemaId, SchemaPresentation> = {

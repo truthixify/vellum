@@ -19,7 +19,7 @@ import {
 import type { Claim, ClaimReadFailure } from "@usevellum/sdk";
 
 import { ckboostQuestKey, scoreCkboostQuestHistory, type CkboostEligibleQuest } from "./ckboost.js";
-import { VELLUM_REPUTATION_POLICY_V7 } from "./policy.js";
+import { VELLUM_REPUTATION_POLICY, VELLUM_REPUTATION_POLICY_V7 } from "./policy.js";
 import type {
   AvailableReputationResult,
   ReputationAccount,
@@ -29,10 +29,13 @@ import type {
   ReputationEvidence,
   ReputationExcludedEvidence,
   ReputationPolicyV7,
+  ReputationPolicyV8,
   ReputationRecencyBand,
   ReputationResult,
   ScoreReputationInput,
 } from "./types.js";
+
+type ScoringPolicy = ReputationPolicyV7 | ReputationPolicyV8;
 
 type GithubCandidate = {
   claim: Claim;
@@ -148,7 +151,7 @@ function validateSchema(schema: { id: string; hash: string }, name: string): voi
   }
 }
 
-function validatePolicy(policy: ReputationPolicyV7): void {
+function validatePolicy(policy: ScoringPolicy): void {
   if (!policy.version || !Number.isSafeInteger(policy.maximum) || policy.maximum < 0) {
     throw new TypeError("The reputation policy score range is invalid");
   }
@@ -392,7 +395,7 @@ function scoreRecency(ageSeconds: number, bands: readonly ReputationRecencyBand[
   return bands.find((band) => ageSeconds < band.maximumAgeSecondsExclusive)?.points ?? 0;
 }
 
-function emptyCategories(policy: ReputationPolicyV7): AvailableReputationResult["categories"] {
+function emptyCategories(policy: ScoringPolicy): AvailableReputationResult["categories"] {
   return policy.categories.map((category) => ({ ...category, score: 0 }));
 }
 
@@ -437,10 +440,11 @@ function selectAccount<T extends { claim: Claim }>(
 function unavailableResult(
   evaluatedAt: number,
   claim: Claim,
+  policyVersion: string,
 ): Extract<ReputationResult, { status: "unavailable" }> {
   return {
     status: "unavailable",
-    policyVersion: VELLUM_REPUTATION_POLICY_V7.version,
+    policyVersion,
     evaluatedAt,
     error: {
       code: "issuer-state-unavailable",
@@ -498,7 +502,7 @@ function identityScoreCandidate(
   evaluatedAt: number,
   tenureRuleId: string | undefined,
   recencyRuleId: string,
-  policy: ReputationPolicyV7,
+  policy: ScoringPolicy,
 ): IdentityScoreCandidate {
   const accountAge =
     "createdAt" in evidence.account ? evaluatedAt - evidence.account.createdAt : undefined;
@@ -536,7 +540,14 @@ function compareRecency(left: IdentityScoreCandidate, right: IdentityScoreCandid
 }
 
 export function scoreReputation(input: ScoreReputationInput): ReputationResult {
-  const policy = VELLUM_REPUTATION_POLICY_V7;
+  return scoreWithPolicy(input, VELLUM_REPUTATION_POLICY);
+}
+
+export function scoreReputationV7(input: ScoreReputationInput): ReputationResult {
+  return scoreWithPolicy(input, VELLUM_REPUTATION_POLICY_V7);
+}
+
+function scoreWithPolicy(input: ScoreReputationInput, policy: ScoringPolicy): ReputationResult {
   const evaluatedAt = validateEvaluationTime(input.evaluatedAt);
   validatePolicy(policy);
 
@@ -704,7 +715,7 @@ export function scoreReputation(input: ScoreReputationInput): ReputationResult {
       continue;
     }
     if (claim.issuerState.status === "unavailable") {
-      return unavailableResult(evaluatedAt, claim);
+      return unavailableResult(evaluatedAt, claim, policy.version);
     }
     if (claim.issuerState.status !== "active") {
       const reason = `issuer-${claim.issuerState.status}` as const;

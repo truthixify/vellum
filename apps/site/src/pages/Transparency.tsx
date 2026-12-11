@@ -267,7 +267,7 @@ export function Transparency() {
             <tbody>
               <tr>
                 <th className="method-table__version mono" scope="row">
-                  vellum.reputation.v7
+                  vellum.reputation.v8
                 </th>
                 <td className="method-table__status">Live on Testnet</td>
                 <td className="method-table__scope">

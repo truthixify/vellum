@@ -4,7 +4,7 @@ import { ckboostQuestSchema, parseCkboostQuestClaimPayload } from "@vellum/schem
 import {
   CKBOOST_VERIFIED_PARTNER,
   scoreReputation,
-  VELLUM_REPUTATION_POLICY_V7,
+  VELLUM_REPUTATION_POLICY_V8,
 } from "@vellum/scoring";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -168,7 +168,7 @@ test("reads, renders, and scores the confirmed CKBoost Claim Cell exactly once",
   });
   expect(reputation).toMatchObject({
     status: "available",
-    policyVersion: VELLUM_REPUTATION_POLICY_V7.version,
+    policyVersion: VELLUM_REPUTATION_POLICY_V8.version,
     overall: { score: 20 },
     evidence: [
       {
@@ -180,7 +180,7 @@ test("reads, renders, and scores the confirmed CKBoost Claim Cell exactly once",
         issuerDid: FIXTURE.issuerDid,
         schemaHash: FIXTURE.schemaHash,
         ckboostQuest: {
-          registryVersion: "ckboost.eligible-quests.v2",
+          registryVersion: "ckboost.eligible-quests.v3",
           campaignTypeId: FIXTURE.payload.campaign_type_id,
           campaignTitle: FIXTURE.payload.campaign_title,
           questId: FIXTURE.payload.quest_id,
@@ -197,7 +197,7 @@ test("reads, renders, and scores the confirmed CKBoost Claim Cell exactly once",
           {
             category: "contribution",
             points: 20,
-            ruleId: "ckboost-completion-history.v7",
+            ruleId: "ckboost-completion-history.v8",
           },
         ],
       },

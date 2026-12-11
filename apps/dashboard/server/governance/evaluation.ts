@@ -2,7 +2,7 @@ import { ccc } from "@ckb-ccc/core";
 import { didToArgs, resolveDidCkb } from "@ckb-ccc/did-ckb";
 import { GITHUB_CLAIM_SCHEMA_HASH, GITHUB_CLAIM_SCHEMA_ID } from "@vellum/schemas";
 import {
-  scoreReputation,
+  scoreReputationV7,
   VELLUM_REPUTATION_POLICY_V7,
   type ReputationResult,
   type ScoreReputationInput,
@@ -52,7 +52,7 @@ const defaultDependencies: GovernanceEvaluationDependencies = {
   now: () => Math.floor(Date.now() / 1_000),
   readClaims,
   resolveDid: resolveDidCkb,
-  scoreClaims: scoreReputation,
+  scoreClaims: scoreReputationV7,
 };
 
 const githubGate = {
@@ -83,7 +83,7 @@ function assertPolicyConfiguration(): void {
     GOVERNANCE_PROPOSAL.weightingPolicy.reputationPolicyVersion !==
       VELLUM_REPUTATION_POLICY_V7.version
   ) {
-    throw new Error("The governance policy does not match the active Vellum policy registry.");
+    throw new Error("The governance configuration does not match the proposal's pinned policies.");
   }
 }
 

@@ -25,7 +25,7 @@ describe("Vellum landing page", () => {
     );
     expect(html).toContain("Send the Vellum Dashboard Link");
     expect(html).toContain("ckboost.quest.v1");
-    expect(html).toContain("vellum.reputation.v7");
+    expect(html).toContain("vellum.reputation.v8");
     expect(html).toContain("https://github.com/truthixify/vellum/tree/main/docs/schemas");
     expect(html).toContain(
       "https://github.com/truthixify/vellum/tree/main/packages/sdk#read-claims",
