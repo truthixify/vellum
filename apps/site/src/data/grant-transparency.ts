@@ -14,7 +14,7 @@ export type GrantStage = {
   }[];
 };
 
-export const GRANT_RECORD_UPDATED_AT = "2026-11-25";
+export const GRANT_RECORD_UPDATED_AT = "2026-12-14";
 export const GRANT_TOTAL_USD = 7_000;
 export const GRANT_TRANCHE_USD = 1_750;
 
@@ -111,15 +111,17 @@ export const GRANT_STAGES: readonly GrantStage[] = [
     id: "governance-issuance-domain",
     label: "Milestone 3",
     title: "Governance, partner issuance, and production readiness",
-    status: "In progress",
+    status: "Paid",
     allocationUsd: GRANT_TRANCHE_USD,
-    paymentState: "Released after delivery review and approval",
+    paymentState: "Payment recorded on December 13, 2026",
     summary:
-      "The governance reference and demo, wallet issuance UI, production domains, transparency record, and final production cleanup are shipped. Final delivery review and approval remain.",
+      "The DAO approved the final delivery, including the governance reference and demo, wallet-based claim issuance, production domains, and this transparency page.",
     evidence: [
+      { label: "Delivery report", href: `${GRANT_PROPOSAL_URL}/28` },
+      { label: "Payment record", href: `${GRANT_PROPOSAL_URL}/29` },
       {
-        label: "Current milestone",
-        href: "https://github.com/truthixify/vellum/milestone/3",
+        label: "Implementation record",
+        href: "https://github.com/truthixify/vellum/milestone/3?closed=1",
       },
       {
         label: "Governance reference",
@@ -140,6 +142,10 @@ export const GRANT_STAGES: readonly GrantStage[] = [
       {
         label: "Live issuance UI",
         href: "https://dashboard.usevellum.xyz/issue",
+      },
+      {
+        label: "Payment transaction",
+        href: "https://explorer.nervos.org/transaction/0x5d015c654519e96da8415accf8f89f356b3f2cd47b77a45e096e2402a804a1cc",
       },
     ],
   },
