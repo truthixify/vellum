@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   BUDGET_ALLOCATIONS,
+  GRANT_PROPOSAL_URL,
   GRANT_STAGES,
   GRANT_TOTAL_USD,
   PUBLICLY_RECORDED_PAID_USD,
@@ -17,18 +18,13 @@ describe("grant transparency record", () => {
     expect(BUDGET_ALLOCATIONS.reduce((total, item) => total + item.amountUsd, 0)).toBe(
       GRANT_TOTAL_USD,
     );
-    expect(PUBLICLY_RECORDED_PAID_USD).toBe(5_250);
-    expect(REMAINING_GRANT_USD).toBe(1_750);
-    expect(RECORDED_PAYMENT_COUNT).toBe(3);
+    expect(PUBLICLY_RECORDED_PAID_USD).toBe(7_000);
+    expect(REMAINING_GRANT_USD).toBe(0);
+    expect(RECORDED_PAYMENT_COUNT).toBe(4);
   });
 
   test("keeps milestone and payment evidence public", () => {
-    expect(GRANT_STAGES.map((stage) => stage.status)).toEqual([
-      "Paid",
-      "Paid",
-      "Paid",
-      "In progress",
-    ]);
+    expect(GRANT_STAGES.map((stage) => stage.status)).toEqual(["Paid", "Paid", "Paid", "Paid"]);
 
     for (const stage of GRANT_STAGES) {
       expect(stage.evidence.length).toBeGreaterThan(0);
@@ -49,8 +45,13 @@ describe("grant transparency record", () => {
     expect(paymentTransactions.size).toBe(RECORDED_PAYMENT_COUNT);
 
     const finalStage = GRANT_STAGES.at(-1);
-    expect(finalStage?.status).toBe("In progress");
-    expect(finalStage?.summary).toContain("final production cleanup are shipped");
-    expect(finalStage?.summary).toContain("Final delivery review and approval remain");
+    expect(finalStage?.evidence).toContainEqual({
+      label: "Delivery report",
+      href: `${GRANT_PROPOSAL_URL}/28`,
+    });
+    expect(finalStage?.evidence).toContainEqual({
+      label: "Payment record",
+      href: `${GRANT_PROPOSAL_URL}/29`,
+    });
   });
 });
