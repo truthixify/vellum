@@ -980,15 +980,7 @@
 }
 
 .reputation-share-card__brand .v-wordmark {
-  gap: clamp(5px, 0.83cqw, 10px);
-  color: var(--share-ink);
-  font-size: clamp(10px, 1.42cqw, 17px);
-  font-weight: 600;
-}
-
-.reputation-share-card__brand .v-wordmark svg {
-  width: clamp(14px, 1.83cqw, 22px);
-  height: clamp(14px, 1.83cqw, 22px);
+  width: clamp(76px, 10cqw, 120px);
 }
 
 .reputation-share-card__body {
@@ -1147,13 +1139,7 @@
   }
 
   .reputation-share-card--preview .reputation-share-card__brand .v-wordmark {
-    gap: 7px;
-    font-size: clamp(12px, 4cqw, 15px);
-  }
-
-  .reputation-share-card--preview .reputation-share-card__brand .v-wordmark svg {
-    width: clamp(17px, 5.2cqw, 20px);
-    height: clamp(17px, 5.2cqw, 20px);
+    width: clamp(92px, 28cqw, 109px);
   }
 
   .reputation-share-card--preview .reputation-share-card__score > span,

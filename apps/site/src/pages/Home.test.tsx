@@ -61,12 +61,15 @@ describe("Vellum landing page", () => {
 
     expect(index).toContain("<title>Vellum | Portable identity and reputation on CKB</title>");
     expect(index).toContain('rel="canonical" href="https://usevellum.xyz/"');
-    expect(index).toContain('rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=2"');
+    expect(index).toContain('rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=3"');
     expect(index).toContain(
-      'rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2"',
+      'rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3"',
     );
     expect(index).toContain(
-      'property="og:image" content="https://usevellum.xyz/social-card.png?v=4"',
+      'property="og:image" content="https://usevellum.xyz/social-card.png?v=5"',
+    );
+    expect(index).toContain(
+      'name="twitter:image" content="https://usevellum.xyz/social-card.png?v=5"',
     );
     expect(index).toContain('name="twitter:card" content="summary_large_image"');
     expect(await socialCard.exists()).toBe(true);

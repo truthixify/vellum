@@ -2736,8 +2736,7 @@ a.profile-account:hover {
   }
 
   .site-brand .v-wordmark {
-    gap: 9px;
-    font-size: 16px;
+    width: 98px;
   }
 
   .site-nav {
@@ -3313,11 +3312,15 @@ a.profile-account:hover {
 
 @media (max-width: 390px) {
   .site-header__inner {
-    gap: 16px;
+    gap: 12px;
+  }
+
+  .site-brand .v-wordmark {
+    width: 84px;
   }
 
   .site-nav {
-    gap: 10px;
+    gap: 8px;
   }
 
   .site-nav a {

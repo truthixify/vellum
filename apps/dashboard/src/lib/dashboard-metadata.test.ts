@@ -8,10 +8,10 @@ describe("dashboard metadata", () => {
     const socialCardSource = await Bun.file(`${import.meta.dir}/../../public/og.svg`).text();
 
     expect(index).toContain(
-      'property="og:image" content="https://dashboard.usevellum.xyz/social-card.png?v=3"',
+      'property="og:image" content="https://dashboard.usevellum.xyz/social-card.png?v=4"',
     );
     expect(index).toContain(
-      'name="twitter:image" content="https://dashboard.usevellum.xyz/social-card.png?v=3"',
+      'name="twitter:image" content="https://dashboard.usevellum.xyz/social-card.png?v=4"',
     );
     expect(socialCardHeader.getUint32(16)).toBe(1_200);
     expect(socialCardHeader.getUint32(20)).toBe(630);

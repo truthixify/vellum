@@ -13,6 +13,8 @@
   --line: #c9d0ca;
   --line-strong: #747d76;
   --primary: #126b4f;
+  --vellum-symbol: #007664;
+  --vellum-lettering: #1a471a;
   --primary-soft: #d7ede4;
   --info: #3155c6;
   --info-soft: #e0e7ff;
@@ -35,6 +37,8 @@
   --line: #353d37;
   --line-strong: #7e8981;
   --primary: #61cfa3;
+  --vellum-symbol: #ffffff;
+  --vellum-lettering: #ffffff;
   --primary-soft: #173d30;
   --info: #94a9ff;
   --info-soft: #222d58;
@@ -56,14 +60,10 @@
 }
 
 .v-wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink);
-  font-family: "IBM Plex Sans", system-ui, sans-serif;
-  font-size: 17px;
-  font-weight: 600;
-  white-space: nowrap;
+  display: block;
+  flex: none;
+  width: 109px;
+  height: auto;
 }
 
 .v-button {

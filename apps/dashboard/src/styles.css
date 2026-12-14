@@ -237,13 +237,7 @@
 }
 
 .dashboard-sidebar__brand .v-wordmark {
-  gap: 9px;
-  font-size: 15px;
-}
-
-.dashboard-sidebar__brand .v-wordmark svg {
-  width: 18px;
-  height: 18px;
+  width: 98px;
 }
 
 .dashboard-nav {
