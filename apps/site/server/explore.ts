@@ -1,9 +1,11 @@
 import { ccc } from "@ckb-ccc/core";
 import { filterCell } from "@ckb-ccc/core/advanced";
+import { argsToDid } from "@ckb-ccc/did-ckb";
 import { readClaims } from "@usevellum/sdk";
 import { vellumSchemaRegistry } from "@vellum/schemas";
 import { scoreReputation, VELLUM_REPUTATION_POLICY } from "@vellum/scoring";
 
+import { PublicJsonRpcTransport } from "../src/lib/public-rpc.js";
 import { siteClaimScripts } from "../src/lib/claim-scripts.js";
 import {
   DAY,
@@ -19,6 +21,13 @@ const TESTNET_RPC = "https://testnet.ckbapp.dev";
 const CACHE_SECONDS = 120;
 const PAGE_SIZE = 512;
 const MAX_PAGES = 20;
+const REVIEWED_ISSUERS = new Set<string>([
+  ...VELLUM_REPUTATION_POLICY.github.issuerDids,
+  ...VELLUM_REPUTATION_POLICY.discord.issuerDids,
+  ...VELLUM_REPUTATION_POLICY.telegram.issuerDids,
+  ...VELLUM_REPUTATION_POLICY.bluesky.issuerDids,
+  ...VELLUM_REPUTATION_POLICY.ckboost.issuerDids,
+]);
 const SCHEMAS = new Map<string, Source>(
   Object.values(vellumSchemaRegistry).map((s) => [s.hash, SCHEMA_SOURCE[s.id]]),
 );
@@ -35,8 +44,11 @@ async function scan(client: ccc.Client, script: ccc.ScriptInfoLike, withData: bo
   const cursors = new Set<string>();
   let after: string | undefined;
 
-  for (let i = 0; i < MAX_PAGES; i++) {
+  for (let i = 0; i <= MAX_PAGES; i++) {
     const page = await client.findCellsPagedNoCache(query, "asc", PAGE_SIZE, after);
+    // A provider can return fewer cells than requested while a cursor still has results.
+    if (page.cells.length === 0) return cells;
+    if (i === MAX_PAGES) break;
     if (page.cells.length > PAGE_SIZE) throw new Error("Oversized indexer page");
     for (const cell of page.cells) {
       const key = cell.outPoint.toHex();
@@ -45,8 +57,8 @@ async function scan(client: ccc.Client, script: ccc.ScriptInfoLike, withData: bo
       outputs.add(key);
       cells.push(cell);
     }
-    if (page.cells.length < PAGE_SIZE) return cells;
-    if (!page.lastCursor || cursors.has(page.lastCursor)) throw new Error("Indexer cursor stalled");
+    if (!page.lastCursor || page.lastCursor === "0x" || cursors.has(page.lastCursor))
+      throw new Error("Indexer cursor stalled");
     cursors.add(page.lastCursor);
     after = page.lastCursor;
   }
@@ -58,16 +70,52 @@ class SnapshotClient extends ccc.ClientPublicTestnet {
   readonly claims = new Map<string, ccc.Cell[]>();
   readonly identities = new Map<string, ccc.Cell[]>();
 
-  constructor(claims: ccc.Cell[], identities: ccc.Cell[]) {
+  constructor(client: ccc.Client, claims: ccc.Cell[], identities: ccc.Cell[]) {
     super({
       url: TESTNET_RPC,
       fallbacks: [],
       transport: {
         async request() {
-          throw new Error("History is unavailable in the live snapshot");
+          throw new Error("Unsupported snapshot request");
         },
       },
     });
+    // Only reviewed issuers can require history to distinguish deactivation from a failed read.
+    const history = new Map<string, Promise<ccc.ClientFindTransactionsGroupedResponse>>();
+    const transactions = new Map<string, ReturnType<ccc.Client["getTransaction"]>>();
+    this.findTransactionsPaged = ((key, order, limit, after) => {
+      if (
+        !key.groupByTransaction ||
+        key.scriptType !== "type" ||
+        key.scriptSearchMode !== "exact" ||
+        order !== "asc" ||
+        !REVIEWED_ISSUERS.has(argsToDid(key.script.args))
+      ) {
+        throw new Error("Unsupported issuer history query");
+      }
+      const prefix = ccc.Script.from(key.script).hash() + ":" + limit + ":";
+      const id = prefix + after;
+      const cached = history.get(id);
+      if (cached) return cached;
+      if (history.size >= MAX_PAGES) throw new Error("Issuer history exceeded its page limit");
+      const page = client
+        .findTransactionsPaged({ ...key, groupByTransaction: true }, order, limit, after)
+        .then((page) => {
+          if (page.transactions.length >= Number(limit) && history.has(prefix + page.lastCursor))
+            throw new Error("Issuer history cursor stalled");
+          return page;
+        });
+      history.set(id, page);
+      return page;
+    }) as ccc.Client["findTransactionsPaged"];
+    this.getTransaction = (hash) => {
+      const id = ccc.hexFrom(hash);
+      const cached = transactions.get(id);
+      if (cached) return cached;
+      const transaction = client.getTransaction(id);
+      transactions.set(id, transaction);
+      return transaction;
+    };
     for (const cell of claims) {
       const key = cell.cellOutput.lock.hash();
       const group = this.claims.get(key) ?? [];
@@ -96,10 +144,10 @@ class SnapshotClient extends ccc.ClientPublicTestnet {
     const group = index.get(ccc.Script.from(key.script).hash()) ?? [];
     const start = Number(after ?? 0);
     const end = start + Number(limit);
-    return {
-      cells: group.filter((c) => filterCell(key, c)).slice(start, end),
-      lastCursor: String(end),
-    };
+    const cells = group.slice(start, end);
+    if (!cells.every((cell) => filterCell(key, cell)))
+      throw new Error("Inconsistent snapshot query");
+    return { cells, lastCursor: String(end) };
   };
 }
 
@@ -112,7 +160,7 @@ export async function readExplore(
     scan(client, siteClaimScripts.claimType, true),
     scan(client, did, false),
   ]);
-  const snapshot = new SnapshotClient(cells, identities);
+  const snapshot = new SnapshotClient(client, cells, identities);
   const sources = Object.fromEntries(
     Object.keys(SOURCES).map((key) => [key, { cells: 0, accepted: 0 }]),
   ) as ExploreSnapshot["sources"];
@@ -170,25 +218,37 @@ export async function readExplore(
 }
 
 async function loadSnapshot() {
-  const client = new ccc.ClientPublicTestnet({ url: TESTNET_RPC, fallbacks: [], timeout: 8000 });
+  const deadline = AbortSignal.timeout(16_000);
+  const transport = new PublicJsonRpcTransport(TESTNET_RPC, 8000, (url, init) =>
+    fetch(url, {
+      ...init,
+      signal: init?.signal ? AbortSignal.any([deadline, init.signal]) : deadline,
+    }),
+  );
+  const client = new ccc.ClientPublicTestnet({ url: TESTNET_RPC, fallbacks: [], transport });
   return readExplore(client, Math.floor(Date.now() / 1000));
 }
 
-export function createExploreHandler(load: () => Promise<ExploreSnapshot>) {
+export function createExploreHandler(load: () => Promise<ExploreSnapshot>, clock = Date.now) {
+  const remaining = (snapshot: ExploreSnapshot) =>
+    Math.max(
+      0,
+      Math.min(CACHE_SECONDS, snapshot.observedAt + CACHE_SECONDS - Math.floor(clock() / 1000)),
+    );
   let pending: Promise<ExploreSnapshot> | undefined;
   let last: ExploreSnapshot | undefined;
   return async (request: Request): Promise<Response> => {
     if (request.method !== "GET")
       return new Response("Method not allowed", { status: 405, headers: { allow: "GET" } });
     try {
-      if (!last || Date.now() / 1000 - last.observedAt >= CACHE_SECONDS) {
+      if (!last || remaining(last) === 0) {
         pending ??= load().finally(() => {
           pending = undefined;
         });
         last = await pending;
       }
       return Response.json(last, {
-        headers: { "cache-control": `public, max-age=0, s-maxage=${CACHE_SECONDS}` },
+        headers: { "cache-control": `public, max-age=0, s-maxage=${remaining(last)}` },
       });
     } catch {
       return Response.json(

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CKBOOST_VERIFIED_PARTNER, VELLUM_REPUTATION_POLICY } from "@vellum/scoring";
-import { Button, NetworkStatus, ProviderMark } from "@vellum/ui";
+import { NetworkStatus, ProviderMark } from "@vellum/ui";
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -406,10 +406,10 @@ function Integrations() {
 
 export function Explore() {
   const [data, setData] = useState<ExploreSnapshot>();
-  const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
   useEffect(() => {
+    if (status !== "loading") return;
     document.title = EXPLORE_METADATA.title;
     const controller = new AbortController();
     async function load() {
@@ -418,7 +418,7 @@ export function Explore() {
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
         });
         if (!response.ok) throw new Error("Activity unavailable");
-        const next = parseExplore(await response.json());
+        const next = parseExplore(await response.json(), data?.observedAt);
         if (controller.signal.aborted) return;
         setData(next);
         setStatus("ready");
@@ -428,12 +428,10 @@ export function Explore() {
     }
     void load();
     return () => controller.abort();
-  }, [attempt]);
+  }, [status, data]);
 
-  function refresh() {
-    setStatus("loading");
-    setAttempt((value) => value + 1);
-  }
+  const loading = status === "loading";
+  const action = status === "error" ? "Try again" : "Refresh";
 
   return (
     <div className="site-content explore">
@@ -449,36 +447,31 @@ export function Explore() {
                 Scanned {timestamp.format(data.observedAt * 1000)} UTC
               </time>
             )}
-            {status === "loading"
-              ? data
-                ? "Refreshing…"
-                : "Reading Testnet activity…"
-              : status === "ready" && (
-                  <button type="button" onClick={refresh}>
-                    <RefreshCw size={13} aria-hidden="true" />
-                    Refresh
-                  </button>
-                )}
+            <button
+              type="button"
+              aria-disabled={loading}
+              onClick={() => {
+                if (!loading) setStatus("loading");
+              }}
+            >
+              {!loading && <RefreshCw size={13} aria-hidden="true" />}
+              {loading ? (data ? "Refreshing…" : "Reading Testnet activity…") : action}
+            </button>
           </div>
         </div>
         <ProfileSearch label="Find a public profile by DID" />
       </div>
       {status === "error" && (
         <div role="alert" className="explore-error">
-          <span>
-            {data
-              ? "Couldn’t refresh activity. Showing the last complete snapshot."
-              : "Testnet activity is unavailable. You can still look up a profile or browse integrations."}
-          </span>
-          <Button variant="secondary" onClick={refresh}>
-            Try again
-          </Button>
+          {data
+            ? "Couldn’t refresh activity. Showing the last complete snapshot."
+            : "Testnet activity is unavailable. You can still look up a profile or browse integrations."}
         </div>
       )}
       {data ? (
         <ExploreActivity data={data} />
       ) : (
-        status === "loading" && (
+        loading && (
           <div aria-hidden="true" className="explore-loading">
             <div />
             <div />

@@ -54,13 +54,14 @@ function count(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-export function parseExplore(value: unknown): ExploreSnapshot {
+export function parseExplore(value: unknown, previousObservedAt = 0): ExploreSnapshot {
   const data = value as ExploreSnapshot;
   if (
     !data ||
     data.network !== "ckb_testnet" ||
     !count(data.observedAt) ||
     data.observedAt === 0 ||
+    data.observedAt < previousObservedAt ||
     !Number.isFinite(new Date(data.observedAt * 1000).getTime()) ||
     typeof data.policyVersion !== "string" ||
     !/^vellum\.reputation\.v\d+$/.test(data.policyVersion) ||
@@ -70,6 +71,8 @@ export function parseExplore(value: unknown): ExploreSnapshot {
     !count(data.accepted) ||
     data.holders > data.cells ||
     data.issuers > data.cells ||
+    (data.holders === 0 && data.issuers > 0) ||
+    (data.issuers === 0 && data.accepted > 0) ||
     !Array.isArray(data.dailyAccepted) ||
     data.dailyAccepted.length !== HISTORY_DAYS ||
     !data.dailyAccepted.every(count) ||
@@ -86,7 +89,12 @@ export function parseExplore(value: unknown): ExploreSnapshot {
     cells += row.cells;
     accepted += row.accepted;
   }
-  if (cells !== data.cells || accepted !== data.accepted)
+  if (
+    cells !== data.cells ||
+    accepted !== data.accepted ||
+    data.sources.other.accepted !== 0 ||
+    (data.issuers === 0 && data.sources.other.cells !== data.cells)
+  )
     throw new Error("Incomplete activity summary");
   return data;
 }

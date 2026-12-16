@@ -33,8 +33,7 @@
 .explore-title,
 .explore-time,
 .explore-heading,
-.explore-readout,
-.explore-error {
+.explore-readout {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -71,7 +70,11 @@
   color: var(--primary);
   padding: 0;
 }
-.explore-time button:hover {
+.explore-time button[aria-disabled="true"] {
+  cursor: wait;
+  color: var(--ink-secondary);
+}
+.explore-time button[aria-disabled="false"]:hover {
   text-decoration: underline;
 }
 .explore .profile-lookup__form {
@@ -419,9 +422,6 @@ p.explore-panel {
   background: var(--warning-soft);
   margin-bottom: 20px;
 }
-.explore-error button {
-  flex: none;
-}
 
 @media (max-width: 960px) {
   .explore-charts,
@@ -530,8 +530,7 @@ p.explore-panel {
   .explore-time {
     gap: 12px;
   }
-  .explore-activity .explore-heading,
-  .explore-error {
+  .explore-activity .explore-heading {
     flex-wrap: wrap;
   }
   .explore-period button {
