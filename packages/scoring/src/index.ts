@@ -8,6 +8,7 @@ export {
   VELLUM_REPUTATION_POLICY_V6,
   VELLUM_REPUTATION_POLICY_V7,
   VELLUM_REPUTATION_POLICY_V8,
+  VELLUM_REPUTATION_POLICY_V9,
 } from "./policy.js";
 export {
   CKBOOST_QUEST_REGISTRY,
@@ -20,7 +21,7 @@ export {
   scoreCkboostQuestHistory,
 } from "./ckboost.js";
 export type { CkboostEligibleQuest, CkboostQuestClassification } from "./ckboost.js";
-export { scoreReputation, scoreReputationV7 } from "./score.js";
+export { scoreReputation, scoreReputationV7, scoreReputationV8 } from "./score.js";
 export { parseReputationApiBody } from "./public-api.js";
 export type {
   AvailableReputation,
@@ -50,6 +51,7 @@ export type {
   ReputationPolicyV6,
   ReputationPolicyV7,
   ReputationPolicyV8,
+  ReputationPolicyV9,
   ReputationGithubArtifact,
   GithubArtifactScoreRule,
   ReputationRecencyBand,

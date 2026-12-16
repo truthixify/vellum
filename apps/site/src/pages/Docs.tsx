@@ -361,9 +361,13 @@ function BuilderDocs() {
       <section id="score" className="docs-section">
         <h2>4. Understand the score</h2>
         <p>
-          Vellum applies the published <code>vellum.reputation.v8</code> policy to active evidence
-          from explicitly trusted issuers. The report shows category points, accepted claims, and
-          exclusions. It is one transparent interpretation, not a universal trust verdict.
+          Under <code>vellum.reputation.v9</code>, verified GitHub work still counts after the
+          30-day snapshot expires. Each pull request counts once while you hold the evidence and a
+          matching verified GitHub identity from a trusted issuer.
+        </p>
+        <p>
+          Refresh GitHub to record new work. Discord and Telegram membership claims expire after 30
+          days. Recency points decrease over time since your last identity verification.
         </p>
         <a className="docs-action" href={dashboardUrl("/reputation")}>
           Inspect a reputation report <ArrowUpRight size={13} aria-hidden="true" />

@@ -4,7 +4,7 @@ import { ckboostQuestSchema, parseCkboostQuestClaimPayload } from "@vellum/schem
 import {
   CKBOOST_VERIFIED_PARTNER,
   scoreReputation,
-  VELLUM_REPUTATION_POLICY_V8,
+  VELLUM_REPUTATION_POLICY_V9,
 } from "@vellum/scoring";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -168,7 +168,7 @@ test("reads, renders, and scores the confirmed CKBoost Claim Cell exactly once",
   });
   expect(reputation).toMatchObject({
     status: "available",
-    policyVersion: VELLUM_REPUTATION_POLICY_V8.version,
+    policyVersion: VELLUM_REPUTATION_POLICY_V9.version,
     overall: { score: 20 },
     evidence: [
       {

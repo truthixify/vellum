@@ -5,7 +5,6 @@ import {
   DISCORD_CLAIM_SCHEMA_ID,
   DISCORD_COMMUNITY_CLAIM_SCHEMA_ID,
   GITHUB_CLAIM_SCHEMA_ID,
-  GITHUB_CONTRIBUTION_CLAIM_SCHEMA_ID,
   TELEGRAM_CLAIM_SCHEMA_ID,
   TELEGRAM_COMMUNITY_CLAIM_SCHEMA_ID,
 } from "@vellum/schemas";
@@ -358,12 +357,13 @@ function EvidenceCoverage({
   failed: boolean;
 }) {
   const available = result?.status === "available" ? result : undefined;
-  const githubIdentity = accountEvidence(available?.evidence, GITHUB_CLAIM_SCHEMA_ID);
-  const githubContribution = accountEvidence(
-    available?.evidence,
-    GITHUB_CONTRIBUTION_CLAIM_SCHEMA_ID,
-  );
-  const github = githubIdentity ?? githubContribution;
+  const github = accountEvidence(available?.evidence, GITHUB_CLAIM_SCHEMA_ID);
+  const githubWorkCount =
+    available?.evidence.reduce(
+      (total, item) =>
+        total + ("githubContributions" in item ? item.githubContributions.artifacts.length : 0),
+      0,
+    ) ?? 0;
   const discord = accountEvidence(available?.evidence, DISCORD_CLAIM_SCHEMA_ID);
   const discordCommunity = accountEvidence(available?.evidence, DISCORD_COMMUNITY_CLAIM_SCHEMA_ID);
   const telegram = accountEvidence(available?.evidence, TELEGRAM_CLAIM_SCHEMA_ID);
@@ -414,15 +414,11 @@ function EvidenceCoverage({
           </strong>
           <small>
             {checking
-              ? "Reading active claims and issuer state"
-              : githubContribution && "githubContributions" in githubContribution
-                ? `${githubContribution.githubContributions.eligibleArtifactCount} eligible public ${
-                    githubContribution.githubContributions.eligibleArtifactCount === 1
-                      ? "contribution"
-                      : "contributions"
-                  } in the current evidence window`
+              ? "Checking claims and issuer status"
+              : githubWorkCount > 0
+                ? `${githubWorkCount} verified CKB contribution${githubWorkCount === 1 ? "" : "s"}`
                 : github
-                  ? "Account verified; no qualifying CKB contribution claim"
+                  ? "No qualifying CKB contributions yet"
                   : unavailable
                     ? "No conclusion was drawn from unavailable evidence"
                     : "Verify identity, account age, and eligible public CKB contributions"}

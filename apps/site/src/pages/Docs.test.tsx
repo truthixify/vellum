@@ -60,6 +60,9 @@ describe("documentation site", () => {
     expect(builders).toContain('href="https://dashboard.usevellum.xyz/verify"');
     expect(builders).toContain('href="https://dashboard.usevellum.xyz/reputation"');
     expect(builders).toContain('href="/profile"');
+    expect(builders).toContain("vellum.reputation.v9");
+    expect(builders).toContain("Each pull request counts once");
+    expect(builders).toContain("Discord and Telegram membership claims expire");
     expect(builders).toMatch(/document(?:'|&#x27;)s <code>services\.profile<\/code>/);
     expect(builders).toContain("Open <code>/profile/");
     expect(issuers).toContain("CKB_HASH(JCS(manifest))");

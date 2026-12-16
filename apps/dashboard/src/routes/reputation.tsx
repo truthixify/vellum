@@ -1,3 +1,4 @@
+import { GITHUB_CONTRIBUTION_CLAIM_TTL_SECONDS } from "@vellum/schemas";
 import { SignalRail, StatusMark } from "@vellum/ui";
 import { ArrowUpRight, GitPullRequest, MessageSquareText, RefreshCw } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -130,7 +131,7 @@ function ReputationPage() {
         <div>
           <span className="reputation-kicker">Reputation explorer</span>
           <h1>Reputation</h1>
-          <p>A deterministic score derived from active claims under a versioned public policy.</p>
+          <p>See which verified claims count toward your score and how many points each adds.</p>
         </div>
         <StatusMark tone="positive">Testnet policy</StatusMark>
       </header>
@@ -319,7 +320,7 @@ function ReputationReport({ result }: { result: AvailableReputation }) {
         {result.evidence.length === 0 ? (
           <div className="reputation-evidence-empty">
             <h3>No qualifying claims</h3>
-            <p>This identity has no active claims recognized by the current policy.</p>
+            <p>This identity has no claims that qualify under the current policy.</p>
             <div className="reputation-evidence-empty__actions">
               <Link to="/verify/github" className="v-button v-button--secondary">
                 <ProviderMark provider="github" size={14} /> Verify GitHub
@@ -340,6 +341,7 @@ function ReputationReport({ result }: { result: AvailableReputation }) {
             {result.evidence.map((evidence) => (
               <ReputationEvidenceItem
                 evidence={evidence}
+                evaluatedAt={result.evaluatedAt}
                 key={`${evidence.claim.transactionHash}:${evidence.claim.outputIndex}`}
               />
             ))}
@@ -371,18 +373,25 @@ function ReputationReport({ result }: { result: AvailableReputation }) {
           <strong>{formatDate(result.evaluatedAt)} UTC</strong>
         </div>
         <p>
-          This score is a policy output, not a universal judgment. Re-evaluation can change it as
-          claims or issuer state change.
+          {result.policyVersion === "vellum.reputation.v9"
+            ? "Verified GitHub work can still count after 30 days. Community membership needs a fresh check every 30 days. Recency decreases as your last identity verification ages."
+            : "Scores can change as claims expire or issuer status changes."}
         </p>
         {hasAcceptedEvidence ? (
-          <span className="reputation-method__live">Live evidence verified</span>
+          <span className="reputation-method__live">Evidence checked</span>
         ) : null}
       </footer>
     </div>
   );
 }
 
-export function ReputationEvidenceItem({ evidence }: { evidence: ReputationEvidence }) {
+export function ReputationEvidenceItem({
+  evidence,
+  evaluatedAt,
+}: {
+  evidence: ReputationEvidence;
+  evaluatedAt: number;
+}) {
   const account = "account" in evidence ? evidence.account : undefined;
   const ckboost = "ckboostQuest" in evidence ? evidence.ckboostQuest : undefined;
 
@@ -494,7 +503,7 @@ export function ReputationEvidenceItem({ evidence }: { evidence: ReputationEvide
         </dl>
       </details>
       {"githubContributions" in evidence ? (
-        <GithubContributionArtifacts evidence={evidence} />
+        <GithubContributionArtifacts evidence={evidence} evaluatedAt={evaluatedAt} />
       ) : null}
     </article>
   );
@@ -502,26 +511,31 @@ export function ReputationEvidenceItem({ evidence }: { evidence: ReputationEvide
 
 export function GithubContributionArtifacts({
   evidence,
+  evaluatedAt,
 }: {
   evidence: GithubContributionEvidence;
+  evaluatedAt: number;
 }) {
   const { githubContributions } = evidence;
-  const hiddenCount =
-    githubContributions.eligibleArtifactCount - githubContributions.artifacts.length;
+  const historical = evaluatedAt >= evidence.issuedAt + GITHUB_CONTRIBUTION_CLAIM_TTL_SECONDS;
+  const count = githubContributions.artifacts.length;
 
   return (
     <section className="reputation-github-artifacts" aria-label="GitHub contribution artifacts">
       <header>
         <div>
-          <span>Accepted activity</span>
+          <span>{historical ? "Historical work" : "Accepted activity"}</span>
           <strong>
-            {githubContributions.artifacts.length} artifact
-            {githubContributions.artifacts.length === 1 ? "" : "s"}
+            {count} contribution{count === 1 ? "" : "s"}
           </strong>
         </div>
         <p>
-          Since {formatDate(githubContributions.windowStartedAt)} UTC
-          {hiddenCount > 0 ? ` · ${hiddenCount} older eligible` : ""}
+          {historical
+            ? "The snapshot expired. Verified work still counts."
+            : `Verified ${formatDate(evidence.issuedAt)} UTC`}
+          {githubContributions.eligibleArtifactCount > count
+            ? ` · ${githubContributions.eligibleArtifactCount} eligible at verification`
+            : ""}
         </p>
       </header>
       <ol>

@@ -24,7 +24,13 @@ import {
 } from "@vellum/schemas";
 
 import { ckboostQuestKey, scoreCkboostQuestHistory } from "./ckboost.js";
-import { VELLUM_REPUTATION_POLICY } from "./policy.js";
+import { VELLUM_REPUTATION_POLICY, VELLUM_REPUTATION_POLICY_V8 } from "./policy.js";
+
+const githubIssuers = new Set<string>(VELLUM_REPUTATION_POLICY.github.issuerDids);
+const policyVersionSchema = z.enum([
+  VELLUM_REPUTATION_POLICY.version,
+  VELLUM_REPUTATION_POLICY_V8.version,
+]);
 
 const DID_CKB_PATTERN = /^did:ckb:[a-zA-Z2-7]{32}$/;
 
@@ -306,9 +312,8 @@ const githubArtifactRules = {
 
 function githubArtifactContributionsAreConsistent(
   artifacts: readonly GithubContributionArtifactResponse[],
+  awarded: { technical: number; contribution: number },
 ): boolean {
-  const awarded = { technical: 0, contribution: 0 };
-
   return artifacts.every((artifact) => {
     const key = `${artifact.kind}:${artifact.classification}` as keyof typeof githubArtifactRules;
     const expected = githubArtifactRules[key].flatMap((rule) => {
@@ -430,7 +435,7 @@ const availableReputationSchema = z
     network: z.literal("ckb_testnet"),
     subject: z.string().refine(isDidCkb),
     status: z.literal("available"),
-    policyVersion: z.literal(VELLUM_REPUTATION_POLICY.version),
+    policyVersion: policyVersionSchema,
     evaluatedAt: z.number().int().nonnegative(),
     overall: z.object({
       score: z.number().int().nonnegative(),
@@ -528,14 +533,32 @@ const availableReputationSchema = z
         )
       );
     });
+    const githubAwarded = { technical: 0, contribution: 0 };
+    const artifactIds = new Set<string>();
+    const pullRequestIds = new Set<string>();
+    const githubIdentity = value.evidence.find((e) => e.schemaId === GITHUB_CLAIM_SCHEMA_ID);
+    let previousSnapshot: { issuedAt: number; claimId: string } | undefined;
     const githubEvidenceIsConsistent = value.evidence.every((evidence) => {
       if (evidence.schemaId !== GITHUB_CONTRIBUTION_CLAIM_SCHEMA_ID) return true;
+      if (
+        value.policyVersion === VELLUM_REPUTATION_POLICY_V8.version &&
+        (previousSnapshot ||
+          evidence.issuedAt + VELLUM_REPUTATION_POLICY_V8.github.contributionTtlSeconds <=
+            value.evaluatedAt)
+      )
+        return false;
+      if (
+        previousSnapshot &&
+        (previousSnapshot.issuedAt < evidence.issuedAt ||
+          (previousSnapshot.issuedAt === evidence.issuedAt &&
+            previousSnapshot.claimId >= evidence.claim.claimId))
+      )
+        return false;
+      previousSnapshot = { issuedAt: evidence.issuedAt, claimId: evidence.claim.claimId };
       const supporting = evidence.supportingClaims[0];
       const identity = evidenceByReference.get(
         `${supporting.transactionHash}:${supporting.outputIndex}`,
       );
-      const artifactIds = new Set<string>();
-      const pullRequestIds = new Set<string>();
       const artifactTotals = new Map<string, number>();
       let previous: (typeof evidence.githubContributions.artifacts)[number] | undefined;
       const artifactsAreConsistent = evidence.githubContributions.artifacts.every((artifact) => {
@@ -578,6 +601,9 @@ const availableReputationSchema = z
       }
       return (
         identity?.schemaId === GITHUB_CLAIM_SCHEMA_ID &&
+        identity === githubIdentity &&
+        githubIssuers.has(evidence.issuerDid) &&
+        githubIssuers.has(identity.issuerDid) &&
         identity.claim.claimId === supporting.claimId &&
         identity.account.id === evidence.account.id &&
         evidence.githubContributions.windowStartedAt ===
@@ -585,7 +611,10 @@ const availableReputationSchema = z
         evidence.githubContributions.eligibleArtifactCount >=
           evidence.githubContributions.artifacts.length &&
         artifactsAreConsistent &&
-        githubArtifactContributionsAreConsistent(evidence.githubContributions.artifacts) &&
+        githubArtifactContributionsAreConsistent(
+          evidence.githubContributions.artifacts,
+          githubAwarded,
+        ) &&
         evidenceTotals.size === artifactTotals.size &&
         [...evidenceTotals].every(([key, points]) => artifactTotals.get(key) === points)
       );
@@ -695,7 +724,7 @@ const unavailableReputationSchema = z.object({
   network: z.literal("ckb_testnet"),
   subject: z.string().refine(isDidCkb),
   status: z.literal("unavailable"),
-  policyVersion: z.literal(VELLUM_REPUTATION_POLICY.version),
+  policyVersion: policyVersionSchema,
   evaluatedAt: z.number().int().nonnegative(),
   error: z.object({
     code: z.enum(["issuer-state-unavailable", "claim-read-unavailable"]),
