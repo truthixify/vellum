@@ -36,7 +36,7 @@ function availableResponse(): AvailablePublicReputation {
     network: "ckb_testnet",
     subject: DID,
     status: "available",
-    policyVersion: "vellum.reputation.v8",
+    policyVersion: "vellum.reputation.v9",
     evaluatedAt: 1_800_000_000,
     overall: { score: 200, maximum: 1_000 },
     categories: [
@@ -203,7 +203,7 @@ describe("public reputation client", () => {
       network: "ckb_testnet",
       subject: DID,
       status: "unavailable",
-      policyVersion: "vellum.reputation.v8",
+      policyVersion: "vellum.reputation.v9",
       evaluatedAt: 1_800_000_000,
       error: { code: "claim-read-unavailable", message: "Indexer unavailable." },
     };

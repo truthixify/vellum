@@ -19,7 +19,7 @@ function availableResponse() {
     network: "ckb_testnet",
     subject: DID,
     status: "available",
-    policyVersion: "vellum.reputation.v8",
+    policyVersion: "vellum.reputation.v9",
     evaluatedAt: 1_800_000_000,
     overall: { score: 200, maximum: 1_000 },
     categories: [
@@ -71,7 +71,7 @@ function discordAvailableResponse() {
     network: "ckb_testnet",
     subject: DID,
     status: "available",
-    policyVersion: "vellum.reputation.v8",
+    policyVersion: "vellum.reputation.v9",
     evaluatedAt: 1_800_000_000,
     overall: { score: 360, maximum: 1_000 },
     categories: [
@@ -159,7 +159,7 @@ function telegramAvailableResponse() {
     network: "ckb_testnet",
     subject: DID,
     status: "available",
-    policyVersion: "vellum.reputation.v8",
+    policyVersion: "vellum.reputation.v9",
     evaluatedAt: 1_800_000_000,
     overall: { score: 140, maximum: 1_000 },
     categories: [
@@ -220,7 +220,7 @@ function blueskyAvailableResponse() {
     network: "ckb_testnet",
     subject: DID,
     status: "available",
-    policyVersion: "vellum.reputation.v8",
+    policyVersion: "vellum.reputation.v9",
     evaluatedAt: 1_800_000_000,
     overall: { score: 100, maximum: 1_000 },
     categories: [
@@ -627,7 +627,7 @@ describe("reputation API client", () => {
           network: "ckb_testnet",
           subject: DID,
           status: "unavailable",
-          policyVersion: "vellum.reputation.v8",
+          policyVersion: "vellum.reputation.v9",
           evaluatedAt: 1_800_000_000,
           error: { code: "claim-read-unavailable", message: "Indexer unavailable." },
         },
@@ -687,7 +687,7 @@ describe("reputation API client", () => {
         network: "ckb_testnet",
         subject: DID,
         status: "unavailable",
-        policyVersion: "vellum.reputation.v8",
+        policyVersion: "vellum.reputation.v9",
         evaluatedAt: 1_800_000_000,
         error: { code: "claim-read-unavailable", message: "Indexer unavailable." },
       }),

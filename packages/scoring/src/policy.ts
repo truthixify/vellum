@@ -29,6 +29,7 @@ import type {
   ReputationPolicyV6,
   ReputationPolicyV7,
   ReputationPolicyV8,
+  ReputationPolicyV9,
 } from "./types.js";
 import {
   CKBOOST_HISTORY_SCORING,
@@ -476,4 +477,13 @@ export const VELLUM_REPUTATION_POLICY_V8 = freezePolicyV6({
   },
 } as const satisfies ReputationPolicyV8);
 
-export const VELLUM_REPUTATION_POLICY = VELLUM_REPUTATION_POLICY_V8;
+export const VELLUM_REPUTATION_POLICY_V9 = freezePolicyV6({
+  ...VELLUM_REPUTATION_POLICY_V8,
+  version: "vellum.reputation.v9",
+  github: {
+    ...VELLUM_REPUTATION_POLICY_V8.github,
+    contributionHistory: "unique-pull-requests",
+  },
+} as const satisfies ReputationPolicyV9);
+
+export const VELLUM_REPUTATION_POLICY = VELLUM_REPUTATION_POLICY_V9;
