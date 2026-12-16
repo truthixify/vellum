@@ -1,8 +1,7 @@
-import { isDidCkb } from "@ckb-ccc/did-ckb";
 import { Button } from "@vellum/ui";
 import { Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { profilePath } from "../lib/profile-route";
+import { canonicalProfileDid, profilePath } from "../lib/profile-route";
 
 export function ProfileSearch({ label = "did:ckb identifier" }: { label?: string }) {
   const [value, setValue] = useState("");
@@ -10,8 +9,8 @@ export function ProfileSearch({ label = "did:ckb identifier" }: { label?: string
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const did = value.trim();
-    if (!isDidCkb(did)) {
+    const did = canonicalProfileDid(value.trim());
+    if (!did) {
       setMessage("Enter a complete did:ckb identifier.");
       return;
     }

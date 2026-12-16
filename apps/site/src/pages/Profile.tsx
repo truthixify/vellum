@@ -25,7 +25,6 @@ import { ProfileSearch } from "../components/ProfileSearch";
 import { ClaimPayloadRenderer } from "../components/ClaimRenderer";
 import { dashboardUrl } from "../config";
 import { publicAvatarUrl } from "../lib/avatar";
-import { canonicalProfileDid } from "../lib/profile-metadata";
 import {
   claimCellCount,
   claimCellRecords,
@@ -33,7 +32,7 @@ import {
   claimReferenceKey,
   unreportedDuplicateClaims,
 } from "../lib/profile-records";
-import { profilePath } from "../lib/profile-route";
+import { canonicalProfileDid, profilePath } from "../lib/profile-route";
 import { createPublicProfileLoad, type PublicProfileLoad } from "../lib/public-profile-load";
 import {
   type ProfileSection,
