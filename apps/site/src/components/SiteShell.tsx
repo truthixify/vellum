@@ -6,12 +6,14 @@ import { GRANT_PROPOSAL_URL } from "../data/grant-transparency";
 
 const NAVIGATION = [
   { label: "Product", href: "/" },
+  { label: "Explore", href: "/explore" },
   { label: "Profiles", href: "/profile" },
   { label: "Developers", href: "/docs" },
   { label: "Transparency", href: "/transparency" },
 ];
 
 const FOOTER_NAVIGATION = [
+  { label: "Explore", href: "/explore" },
   { label: "Docs", href: "/docs" },
   { label: "Transparency", href: "/transparency" },
   { label: "GitHub", href: "https://github.com/truthixify/vellum" },
@@ -23,7 +25,7 @@ const FOOTER_NAVIGATION = [
   { label: "Contact", href: "https://github.com/truthixify/vellum/issues/new" },
 ];
 
-export function SiteShell({ children }: { children: ReactNode }) {
+export function SiteShell({ children, path }: { children: ReactNode; path?: string }) {
   return (
     <div className="site-shell">
       <header className="site-header">
@@ -33,7 +35,11 @@ export function SiteShell({ children }: { children: ReactNode }) {
           </a>
           <nav className="site-nav" aria-label="Primary navigation">
             {NAVIGATION.map((item) => (
-              <a key={item.href} href={item.href}>
+              <a
+                key={item.href}
+                href={item.href}
+                aria-current={item.href === path ? "page" : undefined}
+              >
                 {item.label}
               </a>
             ))}

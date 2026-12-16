@@ -1,3 +1,4 @@
+import { EXPLORE_METADATA } from "./src/lib/explore.js";
 import { applyProfileMetadata, profileMetadataFromPath } from "./src/lib/profile-metadata.js";
 
 type FetchImplementation = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -26,7 +27,9 @@ export async function renderProfileShell(
 
   const html = applyProfileMetadata(
     await shellResponse.text(),
-    profileMetadataFromPath(requestUrl.pathname),
+    requestUrl.pathname.replace(/\/$/, "") === "/explore"
+      ? EXPLORE_METADATA
+      : profileMetadataFromPath(requestUrl.pathname),
   );
   const headers = new Headers(shellResponse.headers);
   headers.delete("content-encoding");
@@ -46,5 +49,5 @@ export default function middleware(request: Request): Promise<Response> {
 }
 
 export const config = {
-  matcher: ["/profile", "/profile/:path*"],
+  matcher: ["/explore", "/profile", "/profile/:path*"],
 };

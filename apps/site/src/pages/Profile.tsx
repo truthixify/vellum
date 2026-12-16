@@ -1,4 +1,3 @@
-import { isDidCkb } from "@ckb-ccc/did-ckb";
 import type { Claim, ReadClaimsResult } from "@usevellum/sdk";
 import { vellumSchemaRegistry } from "@vellum/schemas";
 import {
@@ -8,7 +7,6 @@ import {
   Copy,
   ExternalLink,
   RefreshCw,
-  Search,
   Share2,
 } from "lucide-react";
 import {
@@ -21,12 +19,12 @@ import {
   useCopyFeedback,
   type StatusTone,
 } from "@vellum/ui";
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { ProfileSearch } from "../components/ProfileSearch";
 import { ClaimPayloadRenderer } from "../components/ClaimRenderer";
 import { dashboardUrl } from "../config";
 import { publicAvatarUrl } from "../lib/avatar";
-import { canonicalProfileDid } from "../lib/profile-metadata";
 import {
   claimCellCount,
   claimCellRecords,
@@ -34,7 +32,7 @@ import {
   claimReferenceKey,
   unreportedDuplicateClaims,
 } from "../lib/profile-records";
-import { profilePath } from "../lib/profile-route";
+import { canonicalProfileDid, profilePath } from "../lib/profile-route";
 import { createPublicProfileLoad, type PublicProfileLoad } from "../lib/public-profile-load";
 import {
   type ProfileSection,
@@ -266,19 +264,6 @@ export function Profile({
 }
 
 function ProfileLookup() {
-  const [value, setValue] = useState("");
-  const [message, setMessage] = useState("");
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const did = value.trim();
-    if (!isDidCkb(did)) {
-      setMessage("Enter a complete did:ckb identifier.");
-      return;
-    }
-    window.location.assign(profilePath(did));
-  }
-
   return (
     <section className="profile-lookup">
       <div className="profile-lookup__inner">
@@ -287,28 +272,7 @@ function ProfileLookup() {
         <p>
           Read an identity, its Claim Cells, and its current reputation without connecting a wallet.
         </p>
-        <form className="profile-lookup__form" onSubmit={submit} noValidate>
-          <label htmlFor="profile-did">did:ckb identifier</label>
-          <div>
-            <input
-              id="profile-did"
-              value={value}
-              onChange={(event) => {
-                setValue(event.target.value);
-                if (message) setMessage("");
-              }}
-              placeholder="did:ckb:..."
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={message ? "true" : undefined}
-              aria-describedby={message ? "profile-did-error" : undefined}
-            />
-            <Button type="submit" variant="primary">
-              <Search size={15} aria-hidden="true" /> View profile
-            </Button>
-          </div>
-          {message && <small id="profile-did-error">{message}</small>}
-        </form>
+        <ProfileSearch />
         <a href="/resolve">
           Open the DID resolver <ArrowUpRight size={13} aria-hidden="true" />
         </a>
