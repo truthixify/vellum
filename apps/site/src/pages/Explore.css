@@ -30,7 +30,6 @@
   outline-offset: 3px;
 }
 .explore-intro,
-.explore-title,
 .explore-time,
 .explore-heading,
 .explore-readout {
@@ -43,12 +42,9 @@
   margin-bottom: 28px;
   gap: 24px;
 }
-.explore-title,
 .explore-time {
   justify-content: flex-start;
   flex-wrap: wrap;
-}
-.explore-time {
   min-height: 32px;
   margin-top: 6px;
   font-size: 13px;
@@ -520,12 +516,8 @@ p.explore-panel {
     padding: 14px;
   }
   .explore-heading,
-  .explore-title,
   .explore-readout {
     gap: 8px;
-  }
-  .explore-title {
-    column-gap: 12px;
   }
   .explore-time {
     gap: 12px;
@@ -571,9 +563,6 @@ p.explore-panel {
   .explore-time {
     gap: 8px;
     font-size: 12px;
-  }
-  .explore-title {
-    column-gap: 8px;
   }
   .explore h1 {
     font-size: 28px;

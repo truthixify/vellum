@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CKBOOST_VERIFIED_PARTNER, VELLUM_REPUTATION_POLICY } from "@vellum/scoring";
-import { NetworkStatus, ProviderMark } from "@vellum/ui";
+import { ProviderMark } from "@vellum/ui";
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -46,7 +46,7 @@ const number = new Intl.NumberFormat("en-US");
 
 function Summary({ data }: { data: ExploreSnapshot }) {
   const metrics = [
-    { label: "Claim Cells", value: data.cells, icon: Boxes, hint: "Unspent on CKB" },
+    { label: "Claim Cells", value: data.cells, icon: Boxes, hint: "Unspent cells" },
     {
       label: "DID holders",
       value: data.holders,
@@ -282,7 +282,7 @@ export function ExploreActivity({ data }: { data: ExploreSnapshot }) {
     <>
       <Summary data={data} />
       {data.cells === 0 ? (
-        <p className="explore-panel">No unspent Claim Cells found on CKB Testnet.</p>
+        <p className="explore-panel">No unspent Claim Cells found.</p>
       ) : (
         <div className="explore-charts">
           <Activity data={data} />
@@ -295,9 +295,9 @@ export function ExploreActivity({ data }: { data: ExploreSnapshot }) {
           How we count activity
         </summary>
         <p>
-          We show only complete scans, which include test activity. Totals include all unspent Claim
-          Cells, even those with expired claims. Each holder is a distinct live DID with at least
-          one cell. One person can have several DIDs.
+          We show only complete scans of CKB Testnet. Totals include all unspent Claim Cells, even
+          those with expired claims. Each holder is a distinct live DID with at least one cell. One
+          person can have several DIDs.
         </p>
         <p>
           We count issuer DIDs from readable claims on those profiles. We group cells by schema,
@@ -437,10 +437,7 @@ export function Explore() {
     <div className="site-content explore">
       <div className="explore-intro">
         <div>
-          <div className="explore-title">
-            <h1>Explore Vellum</h1>
-            <NetworkStatus />
-          </div>
+          <h1>Explore Vellum</h1>
           <div className="explore-time" aria-live="polite">
             {data && (
               <time dateTime={new Date(data.observedAt * 1000).toISOString()}>
@@ -455,7 +452,7 @@ export function Explore() {
               }}
             >
               {!loading && <RefreshCw size={13} aria-hidden="true" />}
-              {loading ? (data ? "Refreshing…" : "Reading Testnet activity…") : action}
+              {loading ? (data ? "Refreshing…" : "Loading activity…") : action}
             </button>
           </div>
         </div>
@@ -465,7 +462,7 @@ export function Explore() {
         <div role="alert" className="explore-error">
           {data
             ? "Couldn’t refresh activity. Showing the last complete snapshot."
-            : "Testnet activity is unavailable. You can still look up a profile or browse integrations."}
+            : "Activity is unavailable. You can still look up a profile or browse integrations."}
         </div>
       )}
       {data ? (

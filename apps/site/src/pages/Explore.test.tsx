@@ -36,7 +36,10 @@ describe("Explore page", () => {
     );
     expect(html.match(/href="\/explore"/g)).toHaveLength(2);
     expect(html).toContain('href="/explore" aria-current="page"');
-    expect(html).toContain("Reading Testnet activity");
+    expect(html).toContain("<h1>Explore Vellum</h1>");
+    expect(html).not.toContain("v-network-status");
+    expect(html).not.toContain("Testnet");
+    expect(html).toContain("Loading activity");
     expect(html).not.toContain("No unspent Claim Cells");
     expect(html).toContain("Find a public profile by DID");
     expect(html).toContain(profilePath(VELLUM_REPUTATION_POLICY.github.issuerDids[0]));
@@ -72,6 +75,8 @@ describe("Explore page", () => {
     expect(html).toContain("Dec 16 · 1 issued · 2 cumulative");
     expect(html).toContain("2 issued");
     expect(html).toContain("CKBoost");
+    expect(html.match(/CKB Testnet/g)).toHaveLength(1);
+    expect(html).toContain("complete scans of CKB Testnet");
     expect(html).toContain("One person can have several DIDs");
     expect(html).not.toContain("did:ckb:");
   });
@@ -84,7 +89,7 @@ describe("Explore page", () => {
         async () => new Response(shell),
       );
       const html = await response.text();
-      expect(html).toContain("<title>Explore Vellum | CKB Testnet</title>");
+      expect(html).toContain("<title>Explore Vellum</title>");
       expect(html).toContain('rel="canonical" href="https://usevellum.xyz/explore"');
       expect(html).toContain('property="og:url" content="https://usevellum.xyz/explore"');
     }

@@ -1,9 +1,9 @@
 import type { VellumSchemaId } from "@vellum/schemas";
 
 export const EXPLORE_METADATA = {
-  title: "Explore Vellum | CKB Testnet",
+  title: "Explore Vellum",
   description:
-    "Explore Claim Cells, DID holders and accepted reputation evidence on CKB Testnet. Look up public profiles and discover Vellum integrations.",
+    "Explore Claim Cells, DID holders and accepted reputation evidence. Look up public profiles and discover Vellum integrations.",
   canonicalUrl: "https://usevellum.xyz/explore",
 };
 
