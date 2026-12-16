@@ -750,7 +750,7 @@ function ClaimsSection({
   );
 }
 
-function ClaimLedger({
+export function ClaimLedger({
   claims,
   reputation,
 }: {
@@ -793,9 +793,10 @@ function ClaimLedger({
         const schemaId = CLAIM_SCHEMA_IDS.get(claim.schemaHash) ?? acceptedEvidence?.schemaId;
         const state = claimPolicyState(
           claim,
-          Boolean(acceptedEvidence),
+          acceptedEvidence,
           Boolean(excludedEvidence),
           duplicate,
+          reputation?.evaluatedAt,
         );
         const contributionPoints =
           acceptedEvidence?.contributions.reduce(
@@ -846,11 +847,19 @@ function ClaimLedger({
 
 function claimPolicyState(
   claim: Claim,
-  accepted: boolean,
+  accepted: AvailablePublicReputation["evidence"][number] | undefined,
   excluded: boolean,
   duplicate: boolean,
+  evaluatedAt: number | undefined,
 ): { label: string; tone: StatusTone } {
-  if (accepted) return { label: "Accepted", tone: "positive" };
+  if (accepted) {
+    const historical =
+      "githubContributions" in accepted &&
+      claim.expiresAt !== undefined &&
+      evaluatedAt !== undefined &&
+      BigInt(evaluatedAt) >= claim.expiresAt;
+    return { label: historical ? "Historical work" : "Accepted", tone: "positive" };
+  }
   if (excluded) return { label: "Excluded", tone: "warning" };
   if (duplicate) return { label: "Duplicate", tone: "warning" };
   if (claim.issuerState.status === "active") return { label: "Not scored", tone: "neutral" };

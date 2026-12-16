@@ -8,14 +8,14 @@ describe("dashboard metadata", () => {
     const socialCardSource = await Bun.file(`${import.meta.dir}/../../public/og.svg`).text();
 
     expect(index).toContain(
-      'property="og:image" content="https://dashboard.usevellum.xyz/social-card.png?v=4"',
+      'property="og:image" content="https://dashboard.usevellum.xyz/social-card.png?v=5"',
     );
     expect(index).toContain(
-      'name="twitter:image" content="https://dashboard.usevellum.xyz/social-card.png?v=4"',
+      'name="twitter:image" content="https://dashboard.usevellum.xyz/social-card.png?v=5"',
     );
     expect(socialCardHeader.getUint32(16)).toBe(1_200);
     expect(socialCardHeader.getUint32(20)).toBe(630);
-    expect(socialCardSource).toContain("vellum.reputation.v8");
+    expect(socialCardSource).toContain("vellum.reputation.v9");
     expect(socialCardSource).not.toContain("vellum.reputation.v1");
     expect(socialCardSource).not.toContain("TESTNET LIVE");
   });

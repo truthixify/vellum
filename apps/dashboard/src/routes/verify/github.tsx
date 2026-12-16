@@ -478,8 +478,8 @@ function ExistingGithubClaims({
                         claim.contribution.contribution.eligible_artifact_count === 1
                           ? "contribution"
                           : "contributions"
-                      }`
-                    : "Identity verified; no qualifying CKB contribution claim"}
+                      } in the current snapshot`
+                    : "No current contribution snapshot"}
                 </small>
               </span>
             </div>
@@ -506,7 +506,7 @@ function ExistingGithubClaims({
       </ul>
 
       <div className="account-verification-existing__footer">
-        <span>Active Claim Cell{claims.length === 1 ? "" : "s"} found.</span>
+        <span>Refresh to check for new work and update your verification date.</span>
         <div className="account-verification-existing__actions">
           <Link className="v-button v-button--quiet" to="/reputation" search={{ did: subject }}>
             View evidence

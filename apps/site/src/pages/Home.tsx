@@ -104,7 +104,7 @@ function LiveEvidence() {
             <strong>
               20 <span>/ 1000</span>
             </strong>
-            <span className="mono">vellum.reputation.v8</span>
+            <span className="mono">vellum.reputation.v9</span>
           </a>
         </div>
 
