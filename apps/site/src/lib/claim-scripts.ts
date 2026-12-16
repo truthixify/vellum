@@ -1,7 +1,7 @@
 import { ccc } from "@ckb-ccc/core";
 import type { ClaimScriptConfigLike } from "@usevellum/sdk";
 
-import deployment from "../../../../deployments/testnet.json";
+import deployment from "../../../../deployments/testnet.json" with { type: "json" };
 
 function scriptInfo(
   contract: (typeof deployment.contracts)[keyof typeof deployment.contracts],

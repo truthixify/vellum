@@ -4,17 +4,24 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 
 import { handleAvatarRequest } from "./server/avatar";
+import { handleExploreRequest } from "./server/explore";
 
-function installAvatarEndpoint(middlewares: Connect.Server) {
+const endpoints = new Map([
+  ["/api/avatar", handleAvatarRequest],
+  ["/api/explore", handleExploreRequest],
+]);
+
+function installEndpoints(middlewares: Connect.Server) {
   middlewares.use((incoming, outgoing, next) => {
     const url = new URL(incoming.url ?? "/", "http://localhost:8081");
-    if (url.pathname !== "/api/avatar") {
+    const handler = endpoints.get(url.pathname);
+    if (!handler) {
       next();
       return;
     }
 
     const request = new Request(url, { method: incoming.method });
-    void handleAvatarRequest(request)
+    void handler(request)
       .then(async (response) => {
         response.headers.forEach((value, name) => outgoing.setHeader(name, value));
         outgoing.statusCode = response.status;
@@ -24,14 +31,14 @@ function installAvatarEndpoint(middlewares: Connect.Server) {
   });
 }
 
-function avatarEndpoint(): Plugin {
+function siteEndpoints(): Plugin {
   return {
-    name: "vellum-avatar-endpoint",
+    name: "vellum-site-endpoints",
     configureServer(server) {
-      installAvatarEndpoint(server.middlewares);
+      installEndpoints(server.middlewares);
     },
     configurePreviewServer(server) {
-      installAvatarEndpoint(server.middlewares);
+      installEndpoints(server.middlewares);
     },
   };
 }
@@ -65,7 +72,7 @@ function profileBootstrapEntry(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [profileBootstrapEntry(), avatarEndpoint(), react()],
+  plugins: [profileBootstrapEntry(), siteEndpoints(), react()],
   build: {
     rollupOptions: {
       input: {
