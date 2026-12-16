@@ -1,5 +1,12 @@
 import type { VellumSchemaId } from "@vellum/schemas";
 
+export const EXPLORE_METADATA = {
+  title: "Explore Vellum | CKB Testnet",
+  description:
+    "Explore Claim Cells, DID holders and accepted reputation evidence on CKB Testnet. Look up public profiles and discover Vellum integrations.",
+  canonicalUrl: "https://usevellum.xyz/explore",
+};
+
 export const HISTORY_DAYS = 90;
 export const DAY = 86_400;
 

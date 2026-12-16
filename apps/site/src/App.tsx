@@ -6,6 +6,7 @@ import { profileRouteFromPath } from "./lib/profile-route";
 import { Home } from "./pages/Home";
 
 const Docs = lazy(() => import("./pages/Docs").then(({ Docs }) => ({ default: Docs })));
+const Explore = lazy(() => import("./pages/Explore").then(({ Explore }) => ({ default: Explore })));
 const Profile = lazy(() => import("./pages/Profile").then(({ Profile }) => ({ default: Profile })));
 const Resolver = lazy(() =>
   import("./pages/Resolver").then(({ Resolver }) => ({ default: Resolver })),
@@ -60,6 +61,9 @@ export function App() {
       case "/":
         page = <Home />;
         break;
+      case "/explore":
+        page = <Explore />;
+        break;
       case "/resolve":
         page = <Resolver />;
         break;
@@ -71,7 +75,7 @@ export function App() {
     }
 
   return (
-    <SiteShell>
+    <SiteShell path={path}>
       <Suspense
         fallback={
           <section className="simple-page route-loading" aria-live="polite">
