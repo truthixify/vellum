@@ -99,7 +99,9 @@ independently verifiable, and not tied to the application currently displaying i
     ├── claim-cell-script/          Rust Claim Type, DID Lock, and local VM tests
     ├── schemas/                    canonical claim manifests, hashes, and payload parsers
     ├── scoring/                    deterministic scoring policies and evidence selection
-    ├── sdk/                        typed Claim Cell codecs and APIs
+    ├── sdk/
+    │   ├── ts/                     TypeScript Claim Cell codecs and APIs
+    │   └── rust/                   native Rust Claim Cell SDK
     └── ui/                         shared design tokens and React components
 ```
 
@@ -134,9 +136,9 @@ origins need to be overridden.
 bun run check
 ```
 
-The complete gate checks formatting, linting, TypeScript, tests, and production builds. Husky runs
-staged-file checks before a commit, validates commit messages, and runs the complete gate before a
-push.
+The Bun gate checks formatting, linting, TypeScript, tests, and production builds. Husky runs
+staged-file checks before a commit, validates commit messages, and runs the Bun gate before a
+push. The [Rust SDK](./packages/sdk/rust/README.md#verify-locally) has a separate Cargo check in CI.
 
 The test command covers the existing application, protocol, and deployment checks. New behavior
 should arrive with focused tests for both successful and rejected paths.

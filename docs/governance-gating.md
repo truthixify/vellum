@@ -56,7 +56,7 @@ const eligible = evaluateGithubGate(result, evaluationTime);
 ```
 
 The complete runnable example is
-[`packages/sdk/examples/governance/client.ts`](../packages/sdk/examples/governance/client.ts).
+[`packages/sdk/ts/examples/governance/client.ts`](../packages/sdk/ts/examples/governance/client.ts).
 Client results improve the interface, but must not authorize a durable action because callers can
 alter browser code and inputs. The shared decision function reports malformed filtered Cells or an
 unresolved issuer lookup as unavailable rather than mislabeling either case as ineligible. Extra
@@ -84,7 +84,7 @@ const eligible = evaluateGithubGate(result, evaluationTime);
 ```
 
 The runnable Web `Request`/`Response` route is
-[`packages/sdk/examples/governance/server.ts`](../packages/sdk/examples/governance/server.ts).
+[`packages/sdk/ts/examples/governance/server.ts`](../packages/sdk/ts/examples/governance/server.ts).
 
 ## Security boundaries
 
@@ -109,5 +109,5 @@ using Vellum issuer `did:ckb:hlvxrdt3e7iwvuxdmbvejp6hc4yoo3no` and the pinned
 `vellum.social.github.v1` schema hash. Run:
 
 ```bash
-bun run --cwd packages/sdk test:testnet
+bun run --cwd packages/sdk/ts test:testnet
 ```

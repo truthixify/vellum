@@ -21,7 +21,7 @@ const REPUTATION_PATH = dashboardUrl(`/reputation?did=${encodeURIComponent(PUBLI
 const TESTNET_EXPLORER = "https://testnet.explorer.nervos.org/transaction/";
 const REPOSITORY_URL = "https://github.com/truthixify/vellum";
 const SCHEMAS_URL = `${REPOSITORY_URL}/tree/main/docs/schemas`;
-const SDK_URL = `${REPOSITORY_URL}/tree/main/packages/sdk#read-claims`;
+const SDK_URL = `${REPOSITORY_URL}/tree/main/packages/sdk/ts#read-claims`;
 const ROADMAP_URL = "https://github.com/users/truthixify/projects/2";
 
 const AUDIENCES = [

@@ -118,7 +118,7 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Verify SDK package
-        run: bun run --cwd packages/sdk verify:package
+        run: bun run --cwd packages/sdk/ts verify:package
 
       - name: Pack release
         id: pack

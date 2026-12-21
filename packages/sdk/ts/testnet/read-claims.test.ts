@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ccc } from "@ckb-ccc/core";
 
-import deployment from "../../../deployments/testnet.json";
+import deployment from "../../../../deployments/testnet.json";
 import { readClaims } from "../src";
 
 const FIXTURE = {

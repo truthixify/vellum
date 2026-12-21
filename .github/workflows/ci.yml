@@ -77,7 +77,41 @@ jobs:
         run: bun run build
 
       - name: Verify SDK package
-        run: bun run --cwd packages/sdk verify:package
+        run: bun run --cwd packages/sdk/ts verify:package
+
+  rust-sdk:
+    name: Rust SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/sdk/rust
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Lint the SDK
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test the SDK and shared protocol vectors
+        run: cargo test --locked
+
+      - name: Test without the HTTP client
+        run: cargo test --locked --no-default-features
+
+      - name: Verify the standalone crates.io package
+        run: |
+          cargo package --locked
+          version=$(cargo metadata --format-version 1 --no-deps | jq -r '.packages[0].version')
+          package="target/package/vellum-sdk-$version"
+          cmp "$package/src/claim_types.rs" src/claim_types.rs
+          cmp "$package/claim.mol" claim.mol
+          cmp "$package/tests/claim-v1.vectors.json" tests/claim-v1.vectors.json
+          CARGO_TARGET_DIR="$PWD/target" cargo test --locked --manifest-path "$package/Cargo.toml"
 
   rust-contracts:
     name: Claim Cell contracts

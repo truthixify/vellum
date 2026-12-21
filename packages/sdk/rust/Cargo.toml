@@ -1,0 +1,44 @@
+[package]
+name = "vellum-sdk"
+version = "0.1.0"
+# Molecule 0.9 generates Rust 2021 match patterns.
+edition = "2021"
+resolver = "3"
+rust-version = "1.92"
+license = "MIT"
+description = "Read, evaluate and build Vellum Claim Cell transactions on CKB"
+repository = "https://github.com/truthixify/vellum"
+documentation = "https://docs.rs/vellum-sdk"
+keywords = ["ckb", "did", "claims", "vellum"]
+categories = ["api-bindings", "encoding"]
+publish = ["crates-io"]
+
+[features]
+default = ["rpc"]
+rpc = ["dep:ckb-jsonrpc-types", "dep:reqwest", "dep:serde", "dep:serde_json"]
+
+[dependencies]
+ckb-jsonrpc-types = { version = "1.1", optional = true }
+futures-util = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"], optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+ckb-hash = "1.1"
+ckb-types = "1.1"
+data-encoding = "2"
+getrandom = "0.4"
+ipld-core = { version = "0.4", features = ["serde"] }
+serde_ipld_dagcbor = "0.7"
+thiserror = "2"
+molecule = { version = "=0.9.2", default-features = false }
+
+[build-dependencies]
+molecule-codegen = { version = "=0.9.2", features = ["compiler-plugin"] }
+
+[dev-dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[[example]]
+name = "read_testnet"
+required-features = ["rpc"]
