@@ -5,8 +5,8 @@ public evidence, not a second reputation record: the service keeps no reputation
 not issue a score claim. Given the same accepted claims, policy version, and evaluation time, the
 result is identical.
 
-The active Testnet policy is `vellum.reputation.v9`. Policies v1 through v8 remain exported.
-Use `scoreReputationV8` to reproduce the previous scoring rules. The existing governance proposal
+The active Testnet policy is `vellum.reputation.v10`. Policies v1 through v9 remain exported.
+Use `scoreReputationV9` to reproduce the previous scoring rules. The existing governance proposal
 continues to use `scoreReputationV7`.
 
 ## Score model
@@ -14,17 +14,18 @@ continues to use `scoreReputationV7`.
 The score is an integer from 0 to 1000. Category caps are fixed and missing evidence remains zero;
 the result is never normalized around the categories a subject happens to have.
 
-| Category     |  Maximum | Evidence scored in v9                                                     |
+| Category     |  Maximum | Evidence scored in v10                                                    |
 | ------------ | -------: | ------------------------------------------------------------------------- |
 | Technical    |      300 | Accepted code-bearing GitHub work                                         |
-| Contribution |      300 | Accepted GitHub work and eligible CKBoost quest completions               |
+| Contribution |      300 | GitHub work, eligible CKBoost quest completions and Rivet backups         |
 | Community    |      200 | Strongest recognized Discord or Telegram community evidence               |
 | Tenure       |      100 | Best verified GitHub or Discord account age                               |
 | Recency      |      100 | Most recent accepted GitHub, Discord, Telegram, or Bluesky identity proof |
 | **Overall**  | **1000** | Sum of category scores                                                    |
 
-Technical points require qualifying GitHub work. Contribution points can come from that work
-or from eligible CKBoost quest completions. Account ownership alone earns neither.
+Technical points require qualifying GitHub work. Contribution points can also come from eligible
+CKBoost quest completions and confirmed public repository backups on Rivet. Account ownership
+alone earns neither.
 
 ### Identity tenure
 
@@ -65,7 +66,7 @@ The rule IDs are `github-verification-recency.v5`, `discord-verification-recency
 
 `vellum.contribution.github.v1` records accepted public work from the 365 days before verification.
 The signed snapshot still expires exactly 30 days after issuance. That deadline applies to
-consumers requiring fresh proof. For reputation, v9 keeps previously verified merges and reviews
+consumers requiring fresh proof. For reputation, v10 keeps previously verified merges and reviews
 eligible after expiry, even when they fall outside the next collection window. This also applies
 to existing claims without reissuance. A refresh can add new work and update identity Recency.
 
@@ -131,7 +132,7 @@ Each record includes the repository node ID and current name, pull request and r
 node IDs, pull number, title, URL, merge commit, merge time, activity time, changed-file count, and
 classification.
 
-V9 considers all eligible snapshots for the accepted account, newest issuance first. Equal
+V10 considers all eligible snapshots for the accepted account, newest issuance first. Equal
 timestamps use ascending claim ID. Authorship takes precedence over a review of the same pull
 request, even when the review appears in a newer snapshot. Stable artifact and pull request IDs
 each count once across snapshots. For overlapping claims, each accepted claim lists only the
@@ -140,7 +141,7 @@ A fully redundant claim appears in `excludedEvidence` as `superseded`.
 
 All snapshots share the same Technical and Contribution caps. The scorer applies them newest
 snapshot first, in the recorded order within each snapshot. Artifacts remain visible after a cap
-is reached. GitHub points apply before CKBoost points, as in v8.
+is reached. GitHub points apply first, followed by CKBoost and then Rivet.
 
 Only OAuth accounts whose GitHub account type is `User` are accepted. The verifier rejects GitHub
 bot identities before collecting contributions.
@@ -148,7 +149,7 @@ bot identities before collecting contributions.
 ### CKBoost quest-completion history
 
 `ckboost.quest.v1` records a completed CKBoost quest after its approved reward or points claim is
-confirmed. Policy v9 accepts only the pinned schema hash from the trusted CKBoost issuer and only
+confirmed. Policy v10 accepts only the pinned schema hash from the trusted CKBoost issuer and only
 quests in `ckboost.eligible-quests.v3`. The registry is keyed by the stable
 `(campaign_type_id, quest_id)` pair; campaign and quest titles remain display snapshots.
 
@@ -157,7 +158,7 @@ Registration (quest 1) records participation for zero points. Sharing project de
 earns 10 points and project submission (quest 3) earns 20. The first scored quest in the campaign
 adds another 10, for up to 40 Contribution points before the caps below.
 
-Like v8, v9 evaluates eligible live Claim Cells even when CKBoost issued them before the policy
+V10 evaluates eligible live Claim Cells even when CKBoost issued them before the policy
 update. A rewards-only transaction requires a separate portable claim from CKBoost to count.
 Policy v7 uses registry v2, which added the Vellum Test Campaign to registry v1. The existing
 public governance proposal uses v7 for voting weight.
@@ -193,9 +194,27 @@ well-formed `approval_tx_hash` and `reward_claim_tx_hash` values are required, a
 cannot be later than Claim Cell issuance.
 
 The trusted CKBoost issuer is responsible for reconstructing and confirming the approval and final
-reward-claim provenance before issuance. Policy v9 verifies the issuer DID and live controller
+reward-claim provenance before issuance. Policy v10 verifies the issuer DID and live controller
 state, validates the required references, and exposes both transaction hashes for audit. It does
 not independently decode CKBoost application transactions while scoring.
+
+### Rivet repository backups
+
+A [Rivet backup receipt](./schemas/rivet.repository-backup.v1.md) earns **5 Contribution points
+per distinct public repository**, up to **25 points per profile**. The rule
+`rivet-repository-backup.v10` applies after GitHub and CKBoost within the 300-point category cap.
+A sixth eligible repository remains visible as accepted evidence with zero additional points.
+Existing live receipts qualify without reissuance.
+
+Rivet checks the linked GitHub account, the subject DID, public repository status and the
+confirmed v2 backup anchor before issuing the receipt. Vellum relies on Rivet for those checks.
+The scorer verifies the issuer, pinned schema, payload and claim lifetime. The backup time must
+be at or before issuance. A backup records preservation activity and makes no claim about
+authorship, repository ownership or code quality. The commit count has no effect on points.
+
+Receipts are ordered by backup time and then claim ID, both ascending. Each accepted receipt
+uses one GitHub repository ID and one backup output (transaction hash and output index). A receipt
+that repeats either is excluded as `duplicate-backup`. Renames cannot earn extra points.
 
 ### CKB community history
 
@@ -226,7 +245,7 @@ valid community claim remains visible accepted evidence with no direct contribut
 
 ## Trust and evidence selection
 
-Policy v9 trusts Vellum issuer `did:ckb:hlvxrdt3e7iwvuxdmbvejp6hc4yoo3no` for these schemas:
+Policy v10 trusts Vellum issuer `did:ckb:hlvxrdt3e7iwvuxdmbvejp6hc4yoo3no` for these schemas:
 
 | Schema                          | Hash                                                                 |
 | ------------------------------- | -------------------------------------------------------------------- |
@@ -246,6 +265,12 @@ registry records initial DID output
 controller lock as verification metadata. Trust is pinned to the issuer DID, not that snapshot:
 readers resolve the live DID Cell and current controller so legitimate key rotation does not change
 the partner identity.
+
+V10 trusts Rivet issuer `did:ckb:6jqzdh52zsc7ywbtfrexcewuor3vyxt3` only for
+`rivet.repository-backup.v1` at hash
+`0x53165e4ecfb86396f39b777bd7dca5b15994ae5ae2c330f0a4e49b733ab1b780`. Its
+[observed DID output](https://testnet.explorer.nervos.org/transaction/0x37536986d5381c6dccc3264f9a773cdb3c765633bc869e0082bae823ed9bba60)
+is at index 0. Readers resolve the current controller using the same policy as CKBoost.
 
 The service scans every live Claim Cell for the subject before applying the trust policy. It does
 not ask the SDK to hide other issuers or schemas, so present but rejected evidence remains visible.
@@ -268,6 +293,7 @@ Selection is deterministic:
    transaction references.
 9. Each CKBoost completion tuple counts once. Participation evidence remains visible without
    increasing depth or breadth.
+10. Each Rivet repository ID and backup output counts at most once per profile.
 
 At `evaluatedAt >= expiresAt`, only verified historical GitHub work can still qualify. Claims
 issued after the checkpoint, malformed payloads, untrusted issuers, unsupported schemas, and claims
@@ -291,9 +317,9 @@ wallet. The server selects the current Unix time and returns it as `evaluatedAt`
 the current-live-Cell endpoint to imply a historical chain snapshot.
 
 An available response returns HTTP `200` with the aggregate, all five categories, accepted
-evidence, excluded evidence, and `policyVersion: "vellum.reputation.v9"`. The response format
-remains version `1`. The parser also accepts v8 responses, which can include only one unexpired
-GitHub contribution snapshot.
+evidence, excluded evidence, and `policyVersion: "vellum.reputation.v10"`. The response format
+remains version `1`. The parser also accepts v8 and v9 responses. Only v10 accepts Rivet evidence.
+V8 allows a single unexpired GitHub contribution snapshot.
 
 Discord community evidence includes the matching identity Claim reference, configured community
 names, join timestamps, and recognized roles. Telegram community evidence includes its matching
@@ -303,8 +329,9 @@ evidence window, artifact details, rule IDs, and points. Bluesky evidence includ
 AT Protocol DID and current handle.
 CKBoost evidence includes the registry version, stable campaign and quest identifiers, display
 snapshots, classification, completion units and time, raw reward points, and both provenance
-transaction hashes. An incomplete chain read returns HTTP `503`, `status: "unavailable"`, and no
-score fields.
+transaction hashes. Rivet evidence includes the canonical backup payload in `rivetBackup`, including
+the stable repository ID and anchor output reference. An incomplete chain read returns HTTP `503`,
+`status: "unavailable"`, and no score fields.
 
 ## Interpretation
 

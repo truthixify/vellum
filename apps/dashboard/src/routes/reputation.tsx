@@ -373,7 +373,8 @@ function ReputationReport({ result }: { result: AvailableReputation }) {
           <strong>{formatDate(result.evaluatedAt)} UTC</strong>
         </div>
         <p>
-          {result.policyVersion === "vellum.reputation.v9"
+          {result.policyVersion === "vellum.reputation.v9" ||
+          result.policyVersion === "vellum.reputation.v10"
             ? "Verified GitHub work can still count after 30 days. Community membership needs a fresh check every 30 days. Recency decreases as your last identity verification ages."
             : "Scores can change as claims expire or issuer status changes."}
         </p>
@@ -394,6 +395,7 @@ export function ReputationEvidenceItem({
 }) {
   const account = "account" in evidence ? evidence.account : undefined;
   const ckboost = "ckboostQuest" in evidence ? evidence.ckboostQuest : undefined;
+  const rivet = "rivetBackup" in evidence ? evidence.rivetBackup : undefined;
 
   return (
     <article
@@ -401,7 +403,11 @@ export function ReputationEvidenceItem({
     >
       <div className="reputation-evidence__source">
         <span>
-          {account ? platformLabel(account, "githubContributions" in evidence) : "CKBoost quest"}
+          {account
+            ? platformLabel(account, "githubContributions" in evidence)
+            : rivet
+              ? "Rivet backup"
+              : "CKBoost quest"}
         </span>
         {account?.profileUrl ? (
           <a href={account.profileUrl} target="_blank" rel="noreferrer">
@@ -410,7 +416,7 @@ export function ReputationEvidenceItem({
           </a>
         ) : (
           <strong className="reputation-evidence__account">
-            {account ? accountLabel(account) : ckboost?.questTitle}
+            {account ? accountLabel(account) : (rivet?.repository ?? ckboost?.questTitle)}
           </strong>
         )}
       </div>
@@ -429,6 +435,11 @@ export function ReputationEvidenceItem({
               : "No direct points"}
           </strong>
         </span>
+        {rivet ? (
+          <span>
+            Backed up <strong>{formatDate(rivet.backed_up_at)} UTC</strong>
+          </span>
+        ) : null}
         {ckboost ? (
           <>
             <span>
@@ -472,6 +483,27 @@ export function ReputationEvidenceItem({
             <dt>Issuer</dt>
             <dd>{evidence.issuerDid}</dd>
           </div>
+          {rivet ? (
+            <>
+              <div>
+                <dt>GitHub repository ID</dt>
+                <dd>{rivet.github_repository_id}</dd>
+              </div>
+              <div>
+                <dt>Backup anchor</dt>
+                <dd>
+                  <a
+                    href={`https://testnet.explorer.nervos.org/transaction/${rivet.snapshot_tx_hash}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {rivet.snapshot_tx_hash}
+                  </a>{" "}
+                  · output {rivet.snapshot_output_index}
+                </dd>
+              </div>
+            </>
+          ) : null}
           {ckboost ? (
             <>
               <div>

@@ -4,6 +4,7 @@ import {
   GITHUB_CONTRIBUTION_CLAIM_TTL_SECONDS,
   githubContributionSchema,
   githubIdentitySchema,
+  rivetRepositoryBackupSchema,
 } from "@vellum/schemas";
 import { scoreReputation, VELLUM_REPUTATION_POLICY } from "@vellum/scoring";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -19,6 +20,38 @@ describe("public profile page", () => {
     expect(html).toContain("Find a public profile");
     expect(html).toContain("did:ckb identifier");
     expect(html).toContain("View profile");
+  });
+
+  function render(evaluatedAt: number, claims: Claim[]) {
+    const result = scoreReputation({ claims: { claims, invalid: [] }, evaluatedAt });
+    const reputation = parsePublicReputationResponse(
+      { ok: true, version: "1", network: "ckb_testnet", subject: DID, ...result },
+      DID,
+    );
+    if (reputation.status !== "available") throw new Error("Expected a score");
+    return renderToStaticMarkup(<ClaimLedger claims={claims} reputation={reputation} />);
+  }
+
+  test("shows five points beside a trusted Rivet backup and excludes a repeat", () => {
+    const { example, hash } = rivetRepositoryBackupSchema;
+    const receipts = [1, 2].map(
+      (id) =>
+        ({
+          claimId: `0x${String(id).repeat(64)}`,
+          issuerDid: VELLUM_REPUTATION_POLICY.rivet.issuerDids[0],
+          issuerState: { status: "active" },
+          schemaHash: hash,
+          issuedAt: BigInt(example.backed_up_at),
+          payload: example,
+          cell: { outPoint: { txHash: `0x${String(id + 2).repeat(64)}`, index: 0n } },
+          duplicateCells: [],
+        }) as unknown as Claim,
+    );
+    const html = render(example.backed_up_at, receipts);
+    expect(html).toContain(example.repository);
+    expect(html).toContain("Accepted");
+    expect(html).toContain("Excluded");
+    expect(html.match(/\+5</g)).toHaveLength(1);
   });
 
   test("distinguishes historical work from fresh or excluded evidence at evaluation time", () => {
@@ -38,16 +71,6 @@ describe("public profile page", () => {
           duplicateCells: [],
         }) as unknown as Claim,
     );
-
-    function render(evaluatedAt: number, claims: Claim[]) {
-      const result = scoreReputation({ claims: { claims, invalid: [] }, evaluatedAt });
-      const reputation = parsePublicReputationResponse(
-        { ok: true, version: "1", network: "ckb_testnet", subject: DID, ...result },
-        DID,
-      );
-      if (reputation.status !== "available") throw new Error("Expected a score");
-      return renderToStaticMarkup(<ClaimLedger claims={claims} reputation={reputation} />);
-    }
 
     const fresh = render(expiry - 1, [identity, work]);
     const historical = render(expiry, [identity, work]);

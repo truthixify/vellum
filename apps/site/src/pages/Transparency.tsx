@@ -267,13 +267,14 @@ export function Transparency() {
             <tbody>
               <tr>
                 <th className="method-table__version mono" scope="row">
-                  vellum.reputation.v9
+                  vellum.reputation.v10
                 </th>
                 <td className="method-table__status">Live on Testnet</td>
                 <td className="method-table__scope">
                   Verified GitHub work stays eligible after the snapshot expires. Each pull request
-                  counts once. Scores also include eligible CKBoost completions, verified account
-                  age, verification recency, and current community memberships.
+                  counts once. Scores also include eligible CKBoost completions, Rivet backups of
+                  distinct public repositories, verified account age, verification recency, and
+                  current community memberships.
                 </td>
               </tr>
             </tbody>

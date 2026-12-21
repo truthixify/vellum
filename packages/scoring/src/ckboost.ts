@@ -8,29 +8,6 @@ export type CkboostEligibleQuest = {
   classification: CkboostQuestClassification;
 };
 
-const CKBOOST_CONTROLLER_SNAPSHOT = Object.freeze({
-  codeHash: "0xf329effd1c475a2978453c8600e1eaf0bc2087ee093c3ee64cc96ec6847752cb",
-  hashType: "type" as const,
-  args: "0x12e432ac2d3d5ad95157dca7c85be7865047baa79000",
-});
-
-export const CKBOOST_VERIFIED_PARTNER = Object.freeze({
-  id: "ckboost",
-  name: "CKBoost",
-  network: "ckb_testnet" as const,
-  issuerDid: "did:ckb:tlitdhrdn7wdzmktk3kzhfua3ivpgiq2",
-  controllerPolicy: "resolve-live-did" as const,
-  verificationSnapshot: Object.freeze({
-    didOutput: Object.freeze({
-      transactionHash: "0x7b848e46846536c837b9840c52b76de1e5d6cabdd92e59cf0acc21d17fcba2a0",
-      outputIndex: 0,
-    }),
-    controllerLock: CKBOOST_CONTROLLER_SNAPSHOT,
-  }),
-});
-
-export const VERIFIED_REPUTATION_PARTNERS = Object.freeze([CKBOOST_VERIFIED_PARTNER]);
-
 function quest(entry: CkboostEligibleQuest): Readonly<CkboostEligibleQuest> {
   return Object.freeze(entry);
 }

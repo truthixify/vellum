@@ -120,7 +120,7 @@ describe("Explore activity", () => {
     ["rivet", rivetRepositoryBackupSchema],
     ["ckbIdl", ckbIdlReleaseSchema],
   ] as const) {
-    test(`lists ${source} receipts separately without awarding reputation`, async () => {
+    test(`lists ${source} receipts from a different issuer without awarding reputation`, async () => {
       const receipt = claim(0);
       receipt.cellOutput.type!.args = ccc.hexFrom(
         ccc.bytesConcat(did.codeHash, ccc.hashTypeToBytes(did.hashType), schema.hash),
@@ -137,6 +137,31 @@ describe("Explore activity", () => {
       expect(snapshot.accepted).toBe(0);
     });
   }
+
+  test("accepts a Rivet backup only once across repeated receipts", async () => {
+    const issuerId = didToArgs(VELLUM_REPUTATION_POLICY.rivet.issuerDids[0]);
+    const cells = [1, 2].map((index) => {
+      const receipt = claim(index);
+      receipt.cellOutput.type!.args = ccc.hexFrom(
+        ccc.bytesConcat(
+          did.codeHash,
+          ccc.hashTypeToBytes(did.hashType),
+          rivetRepositoryBackupSchema.hash,
+        ),
+      );
+      receipt.outputData = ClaimData.fromV1({
+        issuerId,
+        nonce: "0x" + String(index).repeat(64),
+        issuedAt: BigInt(now),
+        payload: { ...rivetRepositoryBackupSchema.example, backed_up_at: now },
+      }).toHex();
+      return receipt;
+    });
+    const data = await readExplore(fixture(cells, [owner, identity(issuerId, 1)]), now);
+    expect(data.sources.rivet).toEqual({ cells: 2, accepted: 1 });
+    expect(data.dailyAccepted.at(-1)).toBe(1);
+  });
+
   test("groups issue dates by UTC day and retains older evidence only in totals", async () => {
     const midnight = Math.floor(now / DAY) * DAY;
     for (const age of [0, 1, HISTORY_DAYS - 1, HISTORY_DAYS]) {

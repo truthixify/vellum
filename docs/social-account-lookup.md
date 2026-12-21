@@ -38,7 +38,7 @@ A response with one match looks like this synthetic example.
   "ok": true,
   "version": "1",
   "network": "ckb_testnet",
-  "policyVersion": "vellum.reputation.v9",
+  "policyVersion": "vellum.reputation.v10",
   "evaluatedAt": 1798000000,
   "platform": "github",
   "accountId": "42",

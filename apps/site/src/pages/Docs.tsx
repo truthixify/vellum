@@ -362,9 +362,13 @@ function BuilderDocs() {
       <section id="score" className="docs-section">
         <h2>4. Understand the score</h2>
         <p>
-          Under <code>vellum.reputation.v9</code>, verified GitHub work still counts after the
+          Under <code>vellum.reputation.v10</code>, verified GitHub work still counts after the
           30-day snapshot expires. Each pull request counts once while you hold the evidence and a
           matching verified GitHub identity from a trusted issuer.
+        </p>
+        <p>
+          Rivet backups earn 5 Contribution points per distinct public repository, up to 25 points.
+          Backing up the same repository again adds no points.
         </p>
         <p>
           Refresh GitHub to record new work. Discord and Telegram membership claims expire after 30

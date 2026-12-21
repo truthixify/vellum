@@ -66,7 +66,7 @@ When qualifying work is found, the same transaction also issues
 `vellum.contribution.github.v1` with hash
 `0xa08a1f034af0f1ebc75a6847dde6a90ee0c3dde63f3ffe4eaed248ea9e7730a1`. The claim records the
 verified account's eligible merged pull requests and substantive reviews from the preceding 365
-days, using stable GitHub repository and artifact IDs. The snapshot expires after 30 days. Under
+days, using stable GitHub repository and artifact IDs. The snapshot expires after 30 days. Since
 reputation policy v9, verified work can still count after expiry while the subject holds the
 evidence and a matching verified identity. The verifier signs and broadcasts the identity and
 contribution Claim Cells atomically. An account with no qualifying artifacts receives only the
