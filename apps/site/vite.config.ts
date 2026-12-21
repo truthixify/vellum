@@ -5,16 +5,20 @@ import { fileURLToPath } from "node:url";
 
 import { handleAvatarRequest } from "./server/avatar";
 import { handleExploreRequest } from "./server/explore";
+import { handleResolveRequest } from "./server/resolve";
 
 const endpoints = new Map([
   ["/api/avatar", handleAvatarRequest],
   ["/api/explore", handleExploreRequest],
+  ["/api/resolve", handleResolveRequest],
 ]);
 
 function installEndpoints(middlewares: Connect.Server) {
   middlewares.use((incoming, outgoing, next) => {
     const url = new URL(incoming.url ?? "/", "http://localhost:8081");
-    const handler = endpoints.get(url.pathname);
+    const handler = url.pathname.startsWith("/api/resolve/")
+      ? handleResolveRequest
+      : endpoints.get(url.pathname);
     if (!handler) {
       next();
       return;

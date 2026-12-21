@@ -17,7 +17,7 @@ const PAGE_ANCHORS: Record<DocsPage, readonly string[]> = {
   index: ["choose-path", "record-model", "network-scope", "reference"],
   builders: ["create", "profile", "verify", "score", "share"],
   issuers: ["issuer-identity", "schema", "capacity", "issue", "signer"],
-  integrators: ["install", "read", "results", "schemas", "renderers", "trust"],
+  integrators: ["accounts", "install", "read", "results", "schemas", "renderers", "trust"],
   governance: ["policy", "client-gate", "server-gate", "boundaries", "testnet-evidence"],
   identity: ["install", "resolve", "states", "profile"],
 };
@@ -68,6 +68,8 @@ describe("documentation site", () => {
     expect(issuers).toContain("CKB_HASH(JCS(manifest))");
     expect(issuers).toContain("issuerSigner");
     expect(issuers).toContain("Issue a claim");
+    expect(integrators).toContain("GET /api/resolve/github/42");
+    expect(integrators).toContain("docs/social-account-lookup.md");
     expect(integrators).toContain("evaluationTime");
     expect(integrators).toContain("claim.schemaHash");
     expect(integrators).toContain("apps/site/src/components/ClaimRenderer.tsx");
