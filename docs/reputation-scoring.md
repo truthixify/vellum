@@ -5,8 +5,8 @@ public evidence, not a second reputation record: the service keeps no reputation
 not issue a score claim. Given the same accepted claims, policy version, and evaluation time, the
 result is identical.
 
-The active Testnet policy is `vellum.reputation.v10`. Policies v1 through v9 remain exported.
-Use `scoreReputationV9` to reproduce the previous scoring rules. The existing governance proposal
+The active Testnet policy is `vellum.reputation.v11`. Policies v1 through v10 remain exported.
+Use `scoreReputationV10` to reproduce the previous scoring rules. The existing governance proposal
 continues to use `scoreReputationV7`.
 
 ## Score model
@@ -14,7 +14,7 @@ continues to use `scoreReputationV7`.
 The score is an integer from 0 to 1000. Category caps are fixed and missing evidence remains zero;
 the result is never normalized around the categories a subject happens to have.
 
-| Category     |  Maximum | Evidence scored in v10                                                    |
+| Category     |  Maximum | Evidence scored in v11                                                    |
 | ------------ | -------: | ------------------------------------------------------------------------- |
 | Technical    |      300 | Accepted code-bearing GitHub work                                         |
 | Contribution |      300 | GitHub work, eligible CKBoost quest completions and Rivet backups         |
@@ -66,7 +66,7 @@ The rule IDs are `github-verification-recency.v5`, `discord-verification-recency
 
 `vellum.contribution.github.v1` records accepted public work from the 365 days before verification.
 The signed snapshot still expires exactly 30 days after issuance. That deadline applies to
-consumers requiring fresh proof. For reputation, v10 keeps previously verified merges and reviews
+consumers requiring fresh proof. For reputation, v11 keeps previously verified merges and reviews
 eligible after expiry, even when they fall outside the next collection window. This also applies
 to existing claims without reissuance. A refresh can add new work and update identity Recency.
 
@@ -132,7 +132,7 @@ Each record includes the repository node ID and current name, pull request and r
 node IDs, pull number, title, URL, merge commit, merge time, activity time, changed-file count, and
 classification.
 
-V10 considers all eligible snapshots for the accepted account, newest issuance first. Equal
+V11 considers all eligible snapshots for the accepted account, newest issuance first. Equal
 timestamps use ascending claim ID. Authorship takes precedence over a review of the same pull
 request, even when the review appears in a newer snapshot. Stable artifact and pull request IDs
 each count once across snapshots. For overlapping claims, each accepted claim lists only the
@@ -149,16 +149,28 @@ bot identities before collecting contributions.
 ### CKBoost quest-completion history
 
 `ckboost.quest.v1` records a completed CKBoost quest after its approved reward or points claim is
-confirmed. Policy v10 accepts only the pinned schema hash from the trusted CKBoost issuer and only
-quests in `ckboost.eligible-quests.v3`. The registry is keyed by the stable
+confirmed. Policy v11 accepts only the pinned schema hash from the trusted CKBoost issuer and only
+quests in `ckboost.eligible-quests.v4`. The registry is keyed by the stable
 `(campaign_type_id, quest_id)` pair; campaign and quest titles remain display snapshots.
 
-Registry v3 adds [Show Me the Use Case: Fiber Network Product Hackathon](https://ckboost.netlify.app/campaign/0x279c0e333974713deec12ddb210bb787ae07ae54b884cbc141d26fe9f03ca450).
+Registry v4 adds three quests to the existing scoring rules.
+
+| Campaign                                                                                                                  | Quest ID | Task                           | Classification |
+| ------------------------------------------------------------------------------------------------------------------------- | -------: | ------------------------------ | -------------- |
+| [Build on CKB 7](https://ckboost.netlify.app/campaign/0x56014597f45abc6d0442ef03bc940e166caafc861de1c675400ce163a92eeadc) |        1 | Send a multi-hop Fiber payment | Contribution   |
+| [Build on CKB 8](https://ckboost.netlify.app/campaign/0x0846b87630f0c8cf2e4179bed0cf2b0dd0ed438b203a4be1129024465049cda9) |        1 | Pay to unlock a report         | Contribution   |
+| Build on CKB 8                                                                                                            |        2 | Build a pay-to-unlock demo     | Delivery       |
+
+Completing all three earns up to 60 Contribution points under `ckboost-completion-history.v11`.
+Four completion units earn 40 points and the two distinct campaigns add 20. The existing
+CKBoost and Contribution caps still apply.
+
+Registry v3 added [Show Me the Use Case: Fiber Network Product Hackathon](https://ckboost.netlify.app/campaign/0x279c0e333974713deec12ddb210bb787ae07ae54b884cbc141d26fe9f03ca450).
 Registration (quest 1) records participation for zero points. Sharing project details (quest 2)
 earns 10 points and project submission (quest 3) earns 20. The first scored quest in the campaign
 adds another 10, for up to 40 Contribution points before the caps below.
 
-V10 evaluates eligible live Claim Cells even when CKBoost issued them before the policy
+V11 evaluates eligible live Claim Cells even when CKBoost issued them before the policy
 update. A rewards-only transaction requires a separate portable claim from CKBoost to count.
 Policy v7 uses registry v2, which added the Vellum Test Campaign to registry v1. The existing
 public governance proposal uses v7 for voting weight.
@@ -194,7 +206,7 @@ well-formed `approval_tx_hash` and `reward_claim_tx_hash` values are required, a
 cannot be later than Claim Cell issuance.
 
 The trusted CKBoost issuer is responsible for reconstructing and confirming the approval and final
-reward-claim provenance before issuance. Policy v10 verifies the issuer DID and live controller
+reward-claim provenance before issuance. Policy v11 verifies the issuer DID and live controller
 state, validates the required references, and exposes both transaction hashes for audit. It does
 not independently decode CKBoost application transactions while scoring.
 
@@ -245,7 +257,7 @@ valid community claim remains visible accepted evidence with no direct contribut
 
 ## Trust and evidence selection
 
-Policy v10 trusts Vellum issuer `did:ckb:hlvxrdt3e7iwvuxdmbvejp6hc4yoo3no` for these schemas:
+Policy v11 trusts Vellum issuer `did:ckb:hlvxrdt3e7iwvuxdmbvejp6hc4yoo3no` for these schemas:
 
 | Schema                          | Hash                                                                 |
 | ------------------------------- | -------------------------------------------------------------------- |
@@ -317,9 +329,10 @@ wallet. The server selects the current Unix time and returns it as `evaluatedAt`
 the current-live-Cell endpoint to imply a historical chain snapshot.
 
 An available response returns HTTP `200` with the aggregate, all five categories, accepted
-evidence, excluded evidence, and `policyVersion: "vellum.reputation.v10"`. The response format
-remains version `1`. The parser also accepts v8 and v9 responses. Only v10 accepts Rivet evidence.
-V8 allows a single unexpired GitHub contribution snapshot.
+evidence, excluded evidence, and `policyVersion: "vellum.reputation.v11"`. The response format
+remains version `1`. The parser also accepts v8 through v10 responses using their original CKBoost
+registry and rule. Rivet evidence is supported starting with v10. V8 allows a single unexpired
+GitHub contribution snapshot.
 
 Discord community evidence includes the matching identity Claim reference, configured community
 names, join timestamps, and recognized roles. Telegram community evidence includes its matching

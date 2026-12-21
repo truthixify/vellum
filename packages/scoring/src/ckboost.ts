@@ -146,7 +146,38 @@ export const CKBOOST_QUEST_REGISTRY_V3 = Object.freeze({
   ]),
 });
 
-export const CKBOOST_QUEST_REGISTRY = CKBOOST_QUEST_REGISTRY_V3;
+const buildOnCkb8 = {
+  campaignTypeId: "0x0846b87630f0c8cf2e4179bed0cf2b0dd0ed438b203a4be1129024465049cda9",
+  campaignTitle: "Build on CKB: Campaign #8",
+} as const;
+
+export const CKBOOST_QUEST_REGISTRY_V4 = Object.freeze({
+  version: "ckboost.eligible-quests.v4",
+  quests: Object.freeze([
+    ...CKBOOST_QUEST_REGISTRY_V3.quests,
+    quest({
+      campaignTypeId: "0x56014597f45abc6d0442ef03bc940e166caafc861de1c675400ce163a92eeadc",
+      campaignTitle: "Build on CKB: Campaign #7",
+      questId: 1,
+      questTitle: "Campaign submissions",
+      classification: "contribution",
+    }),
+    quest({
+      ...buildOnCkb8,
+      questId: 1,
+      questTitle: "Quest 1 (Basic)",
+      classification: "contribution",
+    }),
+    quest({
+      ...buildOnCkb8,
+      questId: 2,
+      questTitle: "Quest 2 (Advanced)",
+      classification: "delivery",
+    }),
+  ]),
+});
+
+export const CKBOOST_QUEST_REGISTRY = CKBOOST_QUEST_REGISTRY_V4;
 
 export const CKBOOST_HISTORY_SCORING = Object.freeze({
   completionUnits: Object.freeze({
