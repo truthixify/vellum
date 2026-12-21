@@ -1,4 +1,4 @@
-use ckb_types::h256;
+use vellum_sdk::ckb_types::h256;
 use vellum_sdk::*;
 
 #[tokio::main]

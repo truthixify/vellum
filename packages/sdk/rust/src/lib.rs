@@ -3,18 +3,26 @@
 mod cell;
 mod chain;
 mod claim;
+mod draft;
+mod funding;
 mod policy;
 mod read;
 #[cfg(feature = "rpc")]
 mod rpc;
+mod signer;
+mod write;
 
 pub use chain::*;
+pub use draft::ClaimIssuerSource;
 pub use policy::*;
 pub use read::*;
 #[cfg(feature = "rpc")]
 pub use rpc::RpcClient;
+pub use signer::*;
+pub use write::*;
 
 pub use cell::{BuiltClaimCell, ClaimScripts, DecodedClaimCell, Deployment};
+pub use ckb_types;
 pub use ckb_types::{
     core::ScriptHashType,
     packed::{CellDep, CellInput, CellOutput, OutPoint, Script, Transaction},

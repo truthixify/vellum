@@ -101,7 +101,7 @@ independently verifiable, and not tied to the application currently displaying i
     ├── scoring/                    deterministic scoring policies and evidence selection
     ├── sdk/
     │   ├── ts/                     TypeScript Claim Cell codecs and APIs
-    │   └── rust/                   native Rust Claim Cell builder and decoder
+    │   └── rust/                   native Rust Claim Cell SDK
     └── ui/                         shared design tokens and React components
 ```
 

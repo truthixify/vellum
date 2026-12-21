@@ -1,6 +1,6 @@
 # Vellum Rust SDK
 
-Read, evaluate, build and decode V1 Claim Cells in Rust. The crate uses the same Molecule schema
+Read live claims, check policies and build unsigned transactions in Rust. The crate uses the same Molecule schema
 and parser as Vellum's on-chain contract. It connects directly to CKB. The codecs and policy checks work offline.
 
 ## Install from source
@@ -50,7 +50,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - `Claim::new` generates a fresh nonce. Keep the same nonce and issuance time when retrying the same
   event. Set `expires_at` in Unix seconds if needed. It must be later than `issued_at`.
-- `Claim::encode` and `Claim::decode` operate on the Molecule data alone. Payloads use canonical
+- `Claim::encode` and `Claim::decode` handle the versioned Molecule union. Use `encode_v1` and
+  `decode_v1` for just the V1 table. Payloads use canonical
   DAG-CBOR. Use integers for whole numbers in JavaScript's safe integer range. The 16 KiB limit
   covers the full encoded data, including framing and optional expiry.
 - `build_claim_cell` accepts a complete subject lock. Pass `None` for the exact occupied capacity or
@@ -95,6 +96,56 @@ async fn check(client: &impl Chain, subject: Did, issuer: Did, hash: [u8; 32], a
 - Run `cargo run --locked --example read_testnet` to check the same live fixture as the
   TypeScript SDK. It uses the public Testnet node unless you set `CKB_RPC_URL`.
 
+## Build an unsigned transaction
+
+A partner backend can use its own CKB node and wallet. Pass the public controller lock arguments
+for a standard Testnet wallet or implement `Signer` for a different lock. This example takes
+the partner's schema hash, previously validated release payload and persisted event nonce.
+
+```rust
+use vellum_sdk::*;
+
+async fn prepare_release(
+    client: &impl Chain,
+    issuer: Did,
+    developer: Did,
+    controller_args: [u8; 20],
+    schema_hash: [u8; 32],
+    claim: Claim,
+) -> Result<WriteClaimResult, Error> {
+    if claim.issuer != issuer {
+        return Err(Error::Identity("unexpected release issuer"));
+    }
+    let signer = SignerConfig::testnet_secp256k1(controller_args);
+    let input = WriteClaimInput {
+        subject: Subject::Did(developer),
+        schema_hash,
+        claim,
+        capacity: None,
+    };
+    write_claim(client, &ScriptConfig::testnet(), &input, WriteOptions::new(&signer)).await
+}
+```
+
+- `write_claims` takes a slice of one to eight requests for the same subject and issuer. It
+  returns one balanced transaction and each claim ID and output index. Both writers report
+  the issuer state source and the final controller input index.
+- A DID subject requires live state, a dep, or a state created or updated by the transaction.
+  For rotations the old issuer controller authorizes issuance and the new subject state must
+  survive. Use `Subject::Lock` when the application supplies a complete lock directly.
+- Set `WriteOptions::tx` to compose with an unsigned base transaction. Supply signers for
+  existing input groups in `additional_signers`. A separate `payer_signer` preserves the
+  capacity of a newly collected issuer authorization input. The payer funds remaining capacity
+  and fees from plain cells. Its first lock receives change. The default fee rate is 1,000
+  shannons per 1,000 bytes. Set `fee_rate` to match your node's policy.
+- Signer adapters declare dependencies and prepare unsigned witnesses. Preparation must be
+  repeatable and reserve the final witness size. The builder verifies transaction contents
+  after each adapter and allows input and dependency reordering. Adapters must keep witnesses
+  aligned with inputs. The crate re-exports `ckb_types` for wallet integrations.
+- Verify the final transaction and fee before signing. The application handles submission,
+  confirmation and retry tracking. A built transaction does not establish a live claim.
+  The SDK has no hosted issuer dependency and takes no private keys.
+
 ## Verify locally
 
 Run in `packages/sdk/rust` with the pinned toolchain.
@@ -103,4 +154,5 @@ Run in `packages/sdk/rust` with the pinned toolchain.
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
+cargo test --locked --no-default-features
 ```

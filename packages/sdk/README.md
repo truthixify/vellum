@@ -1,14 +1,19 @@
 # Vellum SDKs
 
-Both libraries follow the [Claim Cell protocol](../../docs/claim-cell.md) and check the same
-[V1 examples](./claim-v1.vectors.json) for identical output bytes, data, capacity and claim IDs.
+Use [`@usevellum/sdk` for TypeScript](./ts/README.md) or [`vellum-sdk` for Rust](./rust/README.md).
+Both implement the [Claim Cell protocol](../../docs/claim-cell.md). Applications choose the trusted
+CKB node, accepted issuers and schemas. Wallets retain signing and submission.
 
-| Language                     | Library                  | Capabilities                                       |
-| ---------------------------- | ------------------------ | -------------------------------------------------- |
-| [TypeScript](./ts/README.md) | `@usevellum/sdk` on npm  | Read claims, check policies and build transactions |
-| [Rust](./rust/README.md)     | `vellum-sdk` from source | Build and decode individual Claim Cells offline    |
+| Operation                                   | TypeScript          | Rust                                   |
+| ------------------------------------------- | ------------------- | -------------------------------------- |
+| Encode or decode a versioned claim          | `ClaimData`         | `Claim::encode`, `Claim::decode`       |
+| Encode or decode the V1 table               | `ClaimDataV1`       | `Claim::encode_v1`, `Claim::decode_v1` |
+| Scan a DID or lock                          | `readClaims`        | `read_claims`                          |
+| Parse a schema-bound payload                | `parseClaimPayload` | `parse_claim_payload`                  |
+| Check issuer and schema requirements        | `checkPolicy`       | `check_policy`                         |
+| Build an unsigned transaction               | `writeClaim`        | `write_claim`                          |
+| Build an atomic batch of up to eight claims | `writeClaims`       | `write_claims`                         |
 
-## Read claims
-
-See [reading live claims in TypeScript](./ts/README.md#read-claims) and the [examples](./ts/examples).
-The Rust library accepts a packed CKB output and its data from the caller.
+Both suites check the same [V1 vectors](./claim-v1.vectors.json) for identical output bytes,
+data, capacity and claim IDs. The [TypeScript test](./ts/testnet/read-claims.test.ts) and
+[Rust example](./rust/examples/read_testnet.rs) read the same public Testnet claim.

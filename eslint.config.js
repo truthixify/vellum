@@ -9,6 +9,7 @@ export default tseslint.config(
   {
     ignores: [
       "**/dist/**",
+      "packages/sdk/rust/target/**",
       "**/coverage/**",
       "**/.output/**",
       "**/.vinxi/**",
