@@ -138,7 +138,7 @@ fn check_capacity(required: u64, provided: u64) -> Result<(), Error> {
     Ok(())
 }
 
-fn claim_id(claim_type: &Script, lock: &Script, data: &[u8]) -> [u8; 32] {
+pub(crate) fn claim_id(claim_type: &Script, lock: &Script, data: &[u8]) -> [u8; 32] {
     let mut hash = ckb_hash::new_blake2b();
     hash.update(b"VELLUM_CLAIM_V1\0");
     hash.update(claim_type.calc_script_hash().as_slice());

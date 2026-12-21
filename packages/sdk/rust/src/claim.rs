@@ -60,6 +60,19 @@ impl Claim {
         })
     }
 
+    /// The V1 Molecule table without the ClaimData union tag.
+    pub fn encode_v1(&self) -> Result<Vec<u8>, Error> {
+        Ok(self.encode()?[4..].to_vec())
+    }
+
+    /// Decode a V1 table, enforcing the same size bound as a versioned claim.
+    pub fn decode_v1(table: &[u8]) -> Result<Self, Error> {
+        if table.len() > MAX_CLAIM_DATA_SIZE - 4 {
+            return Err(Error::InvalidData(ParseError::TooLarge));
+        }
+        Self::decode(&[&[0; 4], table].concat())
+    }
+
     /// Encode with the same Molecule schema and validation rules as the on-chain script.
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
         let payload = canonical_payload(&self.payload)?;
@@ -93,7 +106,10 @@ impl Claim {
             .map_err(|_| Error::InvalidData(ParseError::Molecule))?;
         let entity::ClaimDataUnionReader::ClaimV1(value) = data.to_enum();
         let raw = value.payload().raw_data();
-        let payload = serde_ipld_dagcbor::from_slice(raw).map_err(|_| Error::InvalidPayload)?;
+        let payload = serde_ipld_dagcbor::from_slice(raw).map_err(|error| match error {
+            serde_ipld_dagcbor::DecodeError::UnorderedKey => Error::NonCanonicalPayload,
+            _ => Error::InvalidPayload,
+        })?;
         if canonical_payload(&payload)? != raw {
             return Err(Error::NonCanonicalPayload);
         }

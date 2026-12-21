@@ -97,8 +97,11 @@ jobs:
       - name: Lint the SDK
         run: cargo clippy --locked --all-targets -- -D warnings
 
-      - name: Test offline construction and compatibility
+      - name: Test the SDK and shared protocol vectors
         run: cargo test --locked
+
+      - name: Test without the HTTP client
+        run: cargo test --locked --no-default-features
 
   rust-contracts:
     name: Claim Cell contracts

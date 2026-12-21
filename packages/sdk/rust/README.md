@@ -1,7 +1,7 @@
 # Vellum Rust SDK
 
-Build and decode V1 Claim Cells in a Rust application. The crate uses the same Molecule schema
-and parser as Vellum's on-chain contract. It works offline without Bun or a running Vellum service.
+Read, evaluate, build and decode V1 Claim Cells in Rust. The crate uses the same Molecule schema
+and parser as Vellum's on-chain contract. It connects directly to CKB. The codecs and policy checks work offline.
 
 ## Install from source
 
@@ -58,12 +58,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `decode_claim_cell` checks the Claim Type and issuer DID deployments, capacity and data format.
   Compare the output lock, schema hash and issuer with your own requirements before trusting a claim.
 
-## Issuance boundary
+## Read claims and check policies
 
-The result is one output and its data. Creating a live claim also requires checking the current
-DID state, proving issuer-controller authorization, assembling inputs and dependencies, paying
-capacity and fees, signing and submitting a transaction. This crate does not perform those steps,
-query chain history or make reputation decisions.
+Use the default `rpc` feature with a Tokio runtime and a CKB node with its indexer enabled. To
+use an existing backend, implement `Chain` and set `default-features = false` to omit the HTTP
+client. The SDK checks the configured prefix and genesis block. Use a trusted node. These reads
+depend on its live cell and transaction responses.
+
+```rust
+use vellum_sdk::*;
+
+async fn check(client: &impl Chain, subject: Did, issuer: Did, hash: [u8; 32], at: u64)
+    -> Result<bool, Error>
+{
+    let mut filter = ClaimFilter::new(Subject::Did(subject));
+    filter.evaluation_time = Some(at);
+    let result = read_claims(client, &ScriptConfig::testnet(), &filter).await?;
+    let policy = ClaimPolicy {
+        mode: PolicyMode::All,
+        requirements: vec![ClaimPolicyRequirement { issuer, schema_hash: hash }],
+    };
+    check_policy(&result.claims, &policy, at)
+}
+```
+
+- Query by DID or complete lock, optionally filtering by issuer and schema. Page sizes from
+  1 to 100 control each request. The reader follows every page and groups duplicate IDs in
+  indexer order. A failed scan returns an error. Inspect `result.invalid` for rejected cells.
+- `LiveClaim::evidence()` exposes the cell, payload bytes, decoded V1 claim and evaluation time.
+  `issuer_state()` distinguishes active, ambiguous, missing, deactivated and unavailable issuers.
+  Deactivation requires a connected history of committed transactions ending in consumption.
+- Pass one subject's results to `check_policy`. Only active issuers and claims active at the
+  supplied Unix second count. Each issuer/schema pair counts once for `Any`, `All` or
+  `Threshold(n)`. Without an evaluation time no claim qualifies. Use `parse_claim_payload` with
+  a `ClaimSchema` to check the exact schema hash before running an application parser.
+- Run `cargo run --locked --example read_testnet` to check the same live fixture as the
+  TypeScript SDK. It uses the public Testnet node unless you set `CKB_RPC_URL`.
 
 ## Verify locally
 

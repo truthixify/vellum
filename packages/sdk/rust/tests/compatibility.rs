@@ -45,6 +45,8 @@ fn matches_typescript_output_data_capacity_and_claim_ids() {
         let cell = scripts
             .build_claim_cell(&claim, schema, subject_lock, None)
             .unwrap();
+        assert_eq!(claim.encode_v1().unwrap(), cell.output_data[4..]);
+        assert_eq!(Claim::decode_v1(&cell.output_data[4..]).unwrap(), claim);
         assert_eq!(cell.output_data, bytes(&expected["outputData"]));
         assert_eq!(cell.output.as_slice(), bytes(&expected["output"]));
         assert_eq!(
