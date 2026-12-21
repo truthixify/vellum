@@ -36,6 +36,12 @@ import {
   parseKlaveroqMilestoneSettlementClaimPayload,
 } from "./klaveroq/milestone-settlement.v1.js";
 import {
+  CKB_IDL_RELEASE_CLAIM_SCHEMA_HASH,
+  CKB_IDL_RELEASE_CLAIM_SCHEMA_ID,
+  parseCkbIdlReleaseClaimPayload,
+  ckbIdlReleaseClaimSchemaManifest,
+} from "./ckb-idl/release-published.v1.js";
+import {
   RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_HASH,
   RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_ID,
   parseRivetRepositoryBackupClaimPayload,
@@ -127,6 +133,22 @@ export const klaveroqMilestoneSettlementSchema = {
     approval_method: "client",
     settled_at: VERIFIED_AT,
     settlement_tx_hash: `0x${"44".repeat(32)}`,
+  },
+} as const;
+
+export const ckbIdlReleaseSchema = {
+  id: CKB_IDL_RELEASE_CLAIM_SCHEMA_ID,
+  hash: CKB_IDL_RELEASE_CLAIM_SCHEMA_HASH,
+  manifest: ckbIdlReleaseClaimSchemaManifest,
+  parse: parseCkbIdlReleaseClaimPayload,
+  specification: "docs/schemas/ckb-idl.release-published.v1.md",
+  manifestFile: "docs/schemas/manifests/ckb-idl.release-published.v1.json",
+  example: {
+    release_id: "070b0282-3e4a-470e-815c-4cf1aa4c7772",
+    namespace: "acme",
+    package: "timelock",
+    version: "1.2.3-rc.1+build.7",
+    published_at: 1798000000,
   },
 } as const;
 
@@ -310,6 +332,7 @@ export const vellumSchemaRegistry = {
   [ckboostQuestSchema.id]: ckboostQuestSchema,
   [crowdcellCampaignFundedSchema.id]: crowdcellCampaignFundedSchema,
   [klaveroqMilestoneSettlementSchema.id]: klaveroqMilestoneSettlementSchema,
+  [ckbIdlReleaseSchema.id]: ckbIdlReleaseSchema,
   [rivetRepositoryBackupSchema.id]: rivetRepositoryBackupSchema,
   [kweelaLevelAchievedSchema.id]: kweelaLevelAchievedSchema,
   [githubIdentitySchema.id]: githubIdentitySchema,

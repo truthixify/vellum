@@ -22,6 +22,13 @@ export {
   type KlaveroqMilestoneSettlementClaimPayload,
 } from "./klaveroq/milestone-settlement.v1.js";
 export {
+  CKB_IDL_RELEASE_CLAIM_SCHEMA_HASH,
+  CKB_IDL_RELEASE_CLAIM_SCHEMA_ID,
+  parseCkbIdlReleaseClaimPayload,
+  ckbIdlReleaseClaimSchemaManifest,
+  type CkbIdlReleaseClaimPayload,
+} from "./ckb-idl/release-published.v1.js";
+export {
   RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_HASH,
   RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_ID,
   parseRivetRepositoryBackupClaimPayload,
@@ -59,6 +66,7 @@ export {
   githubContributionSchema,
   githubIdentitySchema,
   klaveroqMilestoneSettlementSchema,
+  ckbIdlReleaseSchema,
   rivetRepositoryBackupSchema,
   kweelaLevelAchievedSchema,
   telegramCommunitySchema,

@@ -66,6 +66,11 @@ const SCHEMA_PRESENTATION: Record<VellumSchemaId, SchemaPresentation> = {
     group: "Partner",
     summary: "Records one settled marketplace milestone without exposing private work details.",
   },
+  "ckb-idl.release-published.v1": {
+    title: "CKB Script Registry release",
+    group: "Partner",
+    summary: "Records a package release published by the subject in the CKB Script Registry.",
+  },
   "rivet.repository-backup.v1": {
     title: "Rivet repository backup",
     group: "Partner",

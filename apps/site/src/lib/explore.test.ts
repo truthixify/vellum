@@ -2,7 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { ccc } from "@ckb-ccc/core";
 import { didToArgs } from "@ckb-ccc/did-ckb";
 import { ClaimData } from "@usevellum/sdk";
-import { GITHUB_CLAIM_SCHEMA_HASH, rivetRepositoryBackupSchema } from "@vellum/schemas";
+import {
+  ckbIdlReleaseSchema,
+  GITHUB_CLAIM_SCHEMA_HASH,
+  rivetRepositoryBackupSchema,
+} from "@vellum/schemas";
 import { VELLUM_REPUTATION_POLICY } from "@vellum/scoring";
 import { createExploreHandler, readExplore } from "../../server/explore";
 import { siteClaimScripts } from "./claim-scripts";
@@ -99,27 +103,40 @@ describe("Explore activity", () => {
       expect(json).not.toContain(value);
   });
 
-  test("lists public Rivet backups separately without awarding reputation", async () => {
-    const backup = claim(0);
-    backup.cellOutput.type!.args = ccc.hexFrom(
-      ccc.bytesConcat(
-        did.codeHash,
-        ccc.hashTypeToBytes(did.hashType),
-        rivetRepositoryBackupSchema.hash,
-      ),
+  test("encodes the registry Rust SDK receipt vector", () => {
+    const { id, example } = ckbIdlReleaseSchema;
+    const data = ClaimData.fromV1({
+      issuerId: "0x" + "11".repeat(20),
+      nonce: ccc.hashCkb(ccc.bytesFrom(`${id}:${example.release_id}`, "utf8")),
+      issuedAt: 1798000010n,
+      payload: example,
+    });
+    expect(ccc.hashCkb(data.toHex())).toBe(
+      "0x9ed4f26decf053b3f45148312948936e40b03c07c4f4f6d258d4726e357e4e3c",
     );
-    backup.outputData = ClaimData.fromV1({
-      issuerId: trusted,
-      nonce: "0x" + "55".repeat(32),
-      issuedAt: BigInt(now),
-      payload: rivetRepositoryBackupSchema.example,
-    }).toHex();
-
-    const snapshot = parseExplore(await readExplore(fixture([backup]), now));
-    expect(snapshot.sources.rivet).toEqual({ cells: 1, accepted: 0 });
-    expect(snapshot.accepted).toBe(0);
   });
 
+  for (const [source, schema] of [
+    ["rivet", rivetRepositoryBackupSchema],
+    ["ckbIdl", ckbIdlReleaseSchema],
+  ] as const) {
+    test(`lists ${source} receipts separately without awarding reputation`, async () => {
+      const receipt = claim(0);
+      receipt.cellOutput.type!.args = ccc.hexFrom(
+        ccc.bytesConcat(did.codeHash, ccc.hashTypeToBytes(did.hashType), schema.hash),
+      );
+      receipt.outputData = ClaimData.fromV1({
+        issuerId: trusted,
+        nonce: "0x" + "55".repeat(32),
+        issuedAt: BigInt(now),
+        payload: schema.example,
+      }).toHex();
+
+      const snapshot = parseExplore(await readExplore(fixture([receipt]), now));
+      expect(snapshot.sources[source]).toEqual({ cells: 1, accepted: 0 });
+      expect(snapshot.accepted).toBe(0);
+    });
+  }
   test("groups issue dates by UTC day and retains older evidence only in totals", async () => {
     const midnight = Math.floor(now / DAY) * DAY;
     for (const age of [0, 1, HISTORY_DAYS - 1, HISTORY_DAYS]) {

@@ -9,6 +9,7 @@ import {
   githubContributionSchema,
   githubIdentitySchema,
   klaveroqMilestoneSettlementSchema,
+  ckbIdlReleaseSchema,
   rivetRepositoryBackupSchema,
   kweelaLevelAchievedSchema,
   telegramCommunitySchema,
@@ -52,6 +53,7 @@ describe("public Claim Cell renderers", () => {
       [ckboostQuestSchema, "Share project details"],
       [crowdcellCampaignFundedSchema, "CKB Builders Toolkit"],
       [klaveroqMilestoneSettlementSchema, "Milestone 2 settled"],
+      [ckbIdlReleaseSchema, "acme/timelock"],
       [rivetRepositoryBackupSchema, "vellum-builder/portable-reputation"],
       [kweelaLevelAchievedSchema, "Level 5 achieved"],
       [githubIdentitySchema, "@vellum-builder"],
@@ -112,6 +114,14 @@ describe("public Claim Cell renderers", () => {
     );
     expect(html).not.toContain("amount");
     expect(html).not.toContain("proof contents");
+  });
+
+  test("shows the published version and immutable registry release ID", () => {
+    const { hash, example } = ckbIdlReleaseSchema;
+    const html = renderToStaticMarkup(<ClaimPayloadRenderer claim={claim(hash, example)} />);
+    expect(html).toContain(example.release_id);
+    expect(html).toContain(example.version);
+    expect(html).toContain("Published");
   });
 
   test("renders a Rivet backup receipt without recovery material", () => {
