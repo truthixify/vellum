@@ -1,6 +1,8 @@
 import type { Claim } from "@usevellum/sdk";
 import {
   blueskyIdentitySchema,
+  ckbIdlReleaseSchema,
+  parseCkbIdlReleaseClaimPayload,
   ckboostQuestSchema,
   crowdcellCampaignFundedSchema,
   discordCommunitySchema,
@@ -32,6 +34,7 @@ import {
   Archive,
   ArrowUpRight,
   BadgeCheck,
+  Boxes,
   Braces,
   CircleDollarSign,
   Handshake,
@@ -528,6 +531,25 @@ function renderKlaveroqMilestoneSettlementClaim(
   );
 }
 
+function renderCkbIdlReleaseClaim(payload: ReturnType<typeof parseCkbIdlReleaseClaimPayload>) {
+  return (
+    <ClaimFrame
+      mark={<Boxes size={18} aria-hidden="true" />}
+      schemaId={ckbIdlReleaseSchema.id}
+      title={`${payload.namespace}/${payload.package}`}
+      description="The issuer reports that this publisher released a package in the CKB Script Registry."
+    >
+      <ClaimFacts
+        facts={[
+          { label: "Version", value: payload.version },
+          { label: "Published", value: formatTimestamp(payload.published_at) },
+          { label: "Release ID", value: payload.release_id },
+        ]}
+      />
+    </ClaimFrame>
+  );
+}
+
 function renderRivetRepositoryBackupClaim(
   payload: ReturnType<typeof parseRivetRepositoryBackupClaimPayload>,
 ) {
@@ -755,6 +777,11 @@ const registrations = [
     klaveroqMilestoneSettlementSchema,
     parseKlaveroqMilestoneSettlementClaimPayload,
     renderKlaveroqMilestoneSettlementClaim,
+  ),
+  defineClaimRenderer(
+    ckbIdlReleaseSchema,
+    parseCkbIdlReleaseClaimPayload,
+    renderCkbIdlReleaseClaim,
   ),
   defineClaimRenderer(
     rivetRepositoryBackupSchema,

@@ -10,6 +10,7 @@ export {
   VELLUM_REPUTATION_POLICY_V8,
   VELLUM_REPUTATION_POLICY_V9,
 } from "./policy.js";
+export { scoreCkbIdlReleases, type CkbIdlReleasePolicy } from "./ckb-idl.js";
 export {
   CKBOOST_QUEST_REGISTRY,
   CKBOOST_QUEST_REGISTRY_V1,

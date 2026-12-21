@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   BLUESKY_CLAIM_SCHEMA_HASH,
+  ckbIdlReleaseSchema,
   CKBOOST_QUEST_CLAIM_SCHEMA_HASH,
   DISCORD_CLAIM_SCHEMA_HASH,
   DISCORD_COMMUNITY_CLAIM_SCHEMA_HASH,
@@ -11,6 +12,7 @@ import {
 } from "@vellum/schemas";
 import type { Claim, ClaimIssuerState, ReadClaimsResult } from "@usevellum/sdk";
 
+import { scoreCkbIdlReleases } from "./ckb-idl";
 import {
   CKBOOST_QUEST_REGISTRY,
   CKBOOST_QUEST_REGISTRY_V1,
@@ -1876,5 +1878,51 @@ describe("vellum.reputation.v9", () => {
     expect(VELLUM_REPUTATION_POLICY_V7.ckboost.issuerDids).toEqual([
       CKBOOST_VERIFIED_PARTNER.issuerDid,
     ]);
+  });
+});
+
+describe("registry release scoring", () => {
+  const policy = { issuerDid: TRUSTED_ISSUER, pointsPerPackage: 5, maximum: 8 };
+  const payload = ckbIdlReleaseSchema.example;
+  const subject = hash(40);
+  const receipt = {
+    ...githubClaim({ schemaHash: ckbIdlReleaseSchema.hash, payload }),
+    subjectLockHash: subject,
+  };
+  const score = (...claims: Claim[]) => scoreCkbIdlReleases(claims, subject, EVALUATED_AT, policy);
+
+  test("credits distinct packages, ignores repeated releases and caps points", () => {
+    const newer = {
+      ...receipt,
+      payload: {
+        ...payload,
+        release_id: payload.release_id.replace("070b", "170b"),
+        version: "2.0.0",
+      },
+    };
+    const second = { ...newer, payload: { ...newer.payload, package: "other" } };
+    expect(score(receipt, receipt, newer)).toBe(5);
+    expect(score(receipt, second)).toBe(8);
+    expect(score(newer, second)).toBe(0);
+    expect(score(second, newer)).toBe(0);
+  });
+
+  test("checks issuer, subject, schema, validity and publication time before credit", () => {
+    expect(
+      score(
+        { ...receipt, issuerDid: CKBOOST_ISSUER },
+        { ...receipt, subjectLockHash: hash(41) },
+        { ...receipt, issuerState: { status: "deactivated" } },
+        { ...receipt, issuerState: { status: "unavailable", reason: "offline" } },
+        { ...receipt, payload: {} },
+        { ...receipt, schemaHash: GITHUB_CLAIM_SCHEMA_HASH },
+        { ...receipt, expiresAt: BigInt(EVALUATED_AT) },
+        { ...receipt, issuedAt: BigInt(EVALUATED_AT + 1) },
+        { ...receipt, issuedAt: BigInt(payload.published_at - 1) },
+      ),
+    ).toBe(0);
+    expect(() =>
+      scoreCkbIdlReleases([receipt], subject, EVALUATED_AT, { ...policy, maximum: -1 }),
+    ).toThrow();
   });
 });

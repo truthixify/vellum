@@ -57,6 +57,9 @@ describe("claim issuance forms", () => {
     expect(
       registeredSchemaIssuerRecognition(ckboostIssuer, "klaveroq.milestone-settlement.v1"),
     ).toBe("unconfigured");
+    expect(registeredSchemaIssuerRecognition(ckboostIssuer, "ckb-idl.release-published.v1")).toBe(
+      "unconfigured",
+    );
     expect(registeredSchemaIssuerRecognition(ckboostIssuer, "rivet.repository-backup.v1")).toBe(
       "unconfigured",
     );

@@ -228,6 +228,7 @@ function SourceIcon({ source }: { source: Source }) {
     kweela: GraduationCap,
     crowdcell: CircleDollarSign,
     klaveroq: Milestone,
+    ckbIdl: Boxes,
     rivet: Archive,
     other: MoreHorizontal,
   }[source];
@@ -351,6 +352,13 @@ const integrations = [
     kind: "Registered schema",
     description: "Approved and settled milestones",
     href: docs + "/schemas/klaveroq.milestone-settlement.v1.md",
+    action: "View schema",
+  },
+  {
+    name: "CKB Script Registry",
+    kind: "Registered schema",
+    description: "Package releases published by developers",
+    href: docs + "/schemas/ckb-idl.release-published.v1.md",
     action: "View schema",
   },
   {
