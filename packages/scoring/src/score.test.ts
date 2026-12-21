@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   BLUESKY_CLAIM_SCHEMA_HASH,
   ckbIdlReleaseSchema,
+  rivetRepositoryBackupSchema,
   CKBOOST_QUEST_CLAIM_SCHEMA_HASH,
   DISCORD_CLAIM_SCHEMA_HASH,
   DISCORD_COMMUNITY_CLAIM_SCHEMA_HASH,
@@ -12,13 +13,17 @@ import {
 } from "@vellum/schemas";
 import type { Claim, ClaimIssuerState, ReadClaimsResult } from "@usevellum/sdk";
 
+import {
+  CKBOOST_VERIFIED_PARTNER,
+  RIVET_VERIFIED_PARTNER,
+  VERIFIED_REPUTATION_PARTNERS,
+} from "./partners";
 import { scoreCkbIdlReleases } from "./ckb-idl";
 import {
   CKBOOST_QUEST_REGISTRY,
   CKBOOST_QUEST_REGISTRY_V1,
   CKBOOST_QUEST_REGISTRY_V2,
   CKBOOST_QUEST_REGISTRY_V3,
-  CKBOOST_VERIFIED_PARTNER,
   scoreCkboostQuestHistory,
   type CkboostEligibleQuest,
 } from "./ckboost";
@@ -27,9 +32,10 @@ import {
   VELLUM_REPUTATION_POLICY_V7,
   VELLUM_REPUTATION_POLICY_V8,
   VELLUM_REPUTATION_POLICY_V9,
+  VELLUM_REPUTATION_POLICY_V10,
 } from "./policy";
 import { parseReputationApiBody } from "./public-api";
-import { scoreReputation, scoreReputationV7, scoreReputationV8 } from "./score";
+import { scoreReputation, scoreReputationV7, scoreReputationV8, scoreReputationV9 } from "./score";
 
 const DAY = 86_400;
 const EVALUATED_AT = 2_000_000_000;
@@ -423,6 +429,27 @@ function ckboostClaim(options: CkboostClaimOptions = {}): Claim {
   } as unknown as Claim;
 }
 
+function rivetClaim(
+  id: number,
+  changes: Partial<ReturnType<typeof rivetRepositoryBackupSchema.parse>> = {},
+  options: ClaimOptions = {},
+) {
+  return githubClaim({
+    id,
+    issuerDid: RIVET_VERIFIED_PARTNER.issuerDid,
+    schemaHash: rivetRepositoryBackupSchema.hash,
+    issuedAt: EVALUATED_AT - DAY,
+    payload: {
+      ...rivetRepositoryBackupSchema.example,
+      github_repository_id: String(id),
+      snapshot_tx_hash: hash(id),
+      backed_up_at: EVALUATED_AT - 2 * DAY,
+      ...changes,
+    },
+    ...options,
+  });
+}
+
 function readResult(claims: Claim[], invalid: ReadClaimsResult["invalid"] = []): ReadClaimsResult {
   return { claims, invalid };
 }
@@ -435,7 +462,172 @@ function categoryScore(
   return result.categories.find((entry) => entry.id === category)!.score;
 }
 
-describe("vellum.reputation.v9", () => {
+describe("vellum.reputation.v10", () => {
+  test("scores earlier Rivet backups once per stable repository and anchor, up to 25 points", () => {
+    const receipts = [
+      ...Array.from({ length: 6 }, (_, i) => rivetClaim(i + 1)),
+      rivetClaim(7, {
+        github_repository_id: "1",
+        repository: "renamed/project",
+        github_user_id: "42",
+      }),
+      rivetClaim(8, { snapshot_tx_hash: hash(2) }),
+      rivetClaim(9, { github_repository_id: "3", backed_up_at: EVALUATED_AT - 3 * DAY }),
+    ];
+    const input = { claims: readResult(receipts), evaluatedAt: EVALUATED_AT };
+    const result = scoreReputation(input);
+    expect(scoreReputation({ ...input, claims: readResult([...receipts].reverse()) })).toEqual(
+      result,
+    );
+    if (result.status !== "available") throw new Error("Expected Rivet evidence");
+    expect(result.overall.score).toBe(25);
+    expect(categoryScore(result, "contribution")).toBe(25);
+    expect(categoryScore(result, "technical")).toBe(0);
+    expect(result.evidence.map((e) => e.claim.claimId)).toEqual([9, 1, 2, 4, 5, 6].map(hash));
+    expect(result.evidence.map((e) => e.contributions.map((c) => c.points))).toEqual([
+      [5],
+      [5],
+      [5],
+      [5],
+      [5],
+      [],
+    ]);
+    expect(result.excludedEvidence.map((e) => e.reason)).toEqual(Array(3).fill("duplicate-backup"));
+    expect(result.evidence[0]).toMatchObject({
+      issuerDid: "did:ckb:6jqzdh52zsc7ywbtfrexcewuor3vyxt3",
+      rivetBackup: { github_repository_id: "3" },
+      contributions: [
+        { category: "contribution", points: 5, ruleId: "rivet-repository-backup.v10" },
+      ],
+    });
+    const previous = scoreReputationV9(input);
+    expect(previous).toMatchObject({
+      policyVersion: "vellum.reputation.v9",
+      evidence: [],
+      overall: { score: 0 },
+    });
+    const body = {
+      ok: true,
+      version: "1",
+      network: "ckb_testnet",
+      subject: TRUSTED_ISSUER,
+      ...result,
+    };
+    expect(parseReputationApiBody(body, TRUSTED_ISSUER).kind).toBe("result");
+    expect(parseReputationApiBody({ ...body, ...previous }, TRUSTED_ISSUER).kind).toBe("result");
+    expect(() =>
+      parseReputationApiBody({ ...body, policyVersion: previous.policyVersion }, TRUSTED_ISSUER),
+    ).toThrow();
+    expect(VERIFIED_REPUTATION_PARTNERS).toContain(RIVET_VERIFIED_PARTNER);
+    expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V10.rivet.issuerDids)).toBeTrue();
+    expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V10.rivet.backupSchema)).toBeTrue();
+    expect(Object.isFrozen(RIVET_VERIFIED_PARTNER.verificationSnapshot.controllerLock)).toBeTrue();
+  });
+
+  test("a reused backup output cannot block a later distinct repository backup", () => {
+    const result = scoreReputation({
+      evaluatedAt: EVALUATED_AT,
+      claims: readResult([
+        rivetClaim(1),
+        rivetClaim(2, { snapshot_tx_hash: hash(1) }),
+        rivetClaim(3, {
+          github_repository_id: "2",
+          snapshot_tx_hash: hash(1),
+          snapshot_output_index: 1,
+        }),
+      ]),
+    });
+    if (result.status !== "available") throw new Error("Expected Rivet evidence");
+    expect(result.overall.score).toBe(10);
+    expect(result.evidence.map((item) => item.claim.claimId)).toEqual([hash(1), hash(3)]);
+    expect(result.excludedEvidence.map((item) => item.reason)).toEqual(["duplicate-backup"]);
+  });
+
+  test("checks Rivet issuer, schema, dates and active state before accepting a backup", () => {
+    const result = scoreReputation({
+      evaluatedAt: EVALUATED_AT,
+      claims: readResult([
+        rivetClaim(1, {}, { issuerDid: CKBOOST_ISSUER }),
+        rivetClaim(2, {}, { schemaHash: hash(42) }),
+        rivetClaim(3, { github_repository_id: "0" }),
+        rivetClaim(4, { backed_up_at: EVALUATED_AT }),
+        rivetClaim(5, {}, { expiresAt: EVALUATED_AT }),
+        rivetClaim(6, {}, { issuedAt: EVALUATED_AT + 1 }),
+        rivetClaim(7, {}, { issuerState: { status: "deactivated" } }),
+        rivetClaim(8, {}, { issuerState: { status: "missing" } }),
+        rivetClaim(9, {}, { issuerState: { status: "ambiguous", cells: [] } }),
+        rivetClaim(10, { github_repository_id: "1", snapshot_tx_hash: hash(1) }),
+      ]),
+    });
+    if (result.status !== "available") throw new Error("Expected a score");
+    expect(result.overall.score).toBe(5);
+    expect(result.excludedEvidence.map((e) => e.reason)).toEqual([
+      "untrusted-issuer",
+      "unsupported-schema",
+      "malformed-payload",
+      "timestamp-mismatch",
+      "expired",
+      "not-yet-active",
+      "issuer-deactivated",
+      "issuer-missing",
+      "issuer-ambiguous",
+    ]);
+    const unavailable = rivetClaim(
+      1,
+      {},
+      { issuerState: { status: "unavailable", reason: "Provider unavailable" } },
+    );
+    expect(
+      scoreReputation({ claims: readResult([unavailable]), evaluatedAt: EVALUATED_AT }),
+    ).toMatchObject({
+      status: "unavailable",
+      error: { code: "issuer-state-unavailable" },
+    });
+  });
+
+  test("rejects inconsistent Rivet API evidence even when totals balance", () => {
+    const result = scoreReputation({
+      claims: readResult([rivetClaim(1), rivetClaim(2)]),
+      evaluatedAt: EVALUATED_AT,
+    });
+    if (result.status !== "available") throw new Error("Expected a score");
+    const body = {
+      ok: true,
+      version: "1",
+      network: "ckb_testnet",
+      subject: TRUSTED_ISSUER,
+      ...result,
+    };
+    const [first, second] = result.evidence;
+    for (const replacement of [
+      { ...second, issuerDid: CKBOOST_ISSUER },
+      { ...second, schemaHash: hash(44) },
+      { ...second, claim: { ...second.claim, claimId: first.claim.claimId } },
+      { ...second, rivetBackup: undefined },
+      { ...second, rivetBackup: { ...second.rivetBackup, anchor_version: 1 } },
+      { ...second, rivetBackup: { ...second.rivetBackup, github_repository_id: "1" } },
+      { ...second, rivetBackup: { ...second.rivetBackup, snapshot_tx_hash: hash(1) } },
+      { ...second, rivetBackup: { ...second.rivetBackup, backed_up_at: EVALUATED_AT } },
+      { ...second, contributions: [{ ...second.contributions[0], ruleId: "other" }] },
+    ]) {
+      expect(() =>
+        parseReputationApiBody({ ...body, evidence: [first, replacement] }, TRUSTED_ISSUER),
+      ).toThrow();
+    }
+    expect(() =>
+      parseReputationApiBody(
+        {
+          ...body,
+          evidence: [
+            { ...first, contributions: [] },
+            { ...second, contributions: [{ ...second.contributions[0], points: 10 }] },
+          ],
+        },
+        TRUSTED_ISSUER,
+      ),
+    ).toThrow();
+  });
+
   test("scores GitHub evidence only for tenure and recency", () => {
     const result = scoreReputation({
       claims: readResult([githubClaim()]),
@@ -444,7 +636,7 @@ describe("vellum.reputation.v9", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v9",
+      policyVersion: "vellum.reputation.v10",
       evaluatedAt: EVALUATED_AT,
       overall: { score: 200, maximum: 1_000 },
       categories: [
@@ -488,7 +680,7 @@ describe("vellum.reputation.v9", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v9",
+      policyVersion: "vellum.reputation.v10",
       overall: { score: 355 },
       categories: [
         { id: "technical", score: 75 },
@@ -896,7 +1088,7 @@ describe("vellum.reputation.v9", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v9",
+      policyVersion: "vellum.reputation.v10",
       overall: { score: 360, maximum: 1_000 },
       categories: [
         { id: "technical", score: 0, maximum: 300 },
@@ -970,7 +1162,7 @@ describe("vellum.reputation.v9", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v9",
+      policyVersion: "vellum.reputation.v10",
       overall: { score: 100, maximum: 1_000 },
       categories: [
         { id: "technical", score: 0 },
@@ -1024,7 +1216,7 @@ describe("vellum.reputation.v9", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v9",
+      policyVersion: "vellum.reputation.v10",
       overall: { score: 100, maximum: 1_000 },
       categories: [
         { id: "technical", score: 0 },
@@ -1213,7 +1405,7 @@ describe("vellum.reputation.v9", () => {
     const current = scoreReputation(input);
     expect(scoreReputationV8(input)).toEqual({ ...current, policyVersion: "vellum.reputation.v8" });
     expect(current).toMatchObject({
-      policyVersion: "vellum.reputation.v9",
+      policyVersion: "vellum.reputation.v10",
       overall: { score: 40 },
       excludedEvidence: [],
     });
@@ -1378,7 +1570,7 @@ describe("vellum.reputation.v9", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v9",
+      policyVersion: "vellum.reputation.v10",
       overall: { score: 40 },
       categories: [
         { id: "technical", score: 0 },
@@ -1461,6 +1653,7 @@ describe("vellum.reputation.v9", () => {
         githubClaim(),
         githubContributionClaim({ artifacts }),
         ckboostClaim({ id: 99, quest }),
+        rivetClaim(101),
       ]),
       evaluatedAt: EVALUATED_AT,
     });
@@ -1476,6 +1669,13 @@ describe("vellum.reputation.v9", () => {
     expect(
       result.evidence.find((item) => item.schemaId === "ckboost.quest.v1")?.contributions,
     ).toEqual([{ category: "contribution", points: 10, ruleId: "ckboost-completion-history.v8" }]);
+    expect(result.evidence.find((e) => e.rivetBackup)?.contributions).toEqual([]);
+    expect(
+      parseReputationApiBody(
+        { ok: true, version: "1", network: "ckb_testnet", subject: TRUSTED_ISSUER, ...result },
+        TRUSTED_ISSUER,
+      ).kind,
+    ).toBe("result");
   });
 
   test("keeps participation visible and rejects untrusted, duplicate, and ineligible quests", () => {
@@ -1793,7 +1993,7 @@ describe("vellum.reputation.v9", () => {
     });
     expect(scoreReputation(input)).toMatchObject({
       status: "unavailable",
-      policyVersion: "vellum.reputation.v9",
+      policyVersion: "vellum.reputation.v10",
       evaluatedAt: EVALUATED_AT,
       error: { code: "issuer-state-unavailable" },
     });

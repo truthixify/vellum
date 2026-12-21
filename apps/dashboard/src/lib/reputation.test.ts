@@ -3,8 +3,10 @@ import {
   CKBOOST_QUEST_CLAIM_SCHEMA_HASH,
   CKBOOST_QUEST_CLAIM_SCHEMA_ID,
   discordSnowflakeTimestamp,
+  rivetRepositoryBackupSchema,
   GITHUB_CONTRIBUTION_CLAIM_TTL_SECONDS,
 } from "@vellum/schemas";
+import { RIVET_VERIFIED_PARTNER } from "@vellum/scoring";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -466,6 +468,50 @@ describe("reputation API client", () => {
         },
       ],
     });
+  });
+
+  test("renders the repository, anchor and points for a scored Rivet receipt", async () => {
+    const base = availableResponse();
+    const { example: backup, hash, id } = rivetRepositoryBackupSchema;
+    const body = {
+      ...base,
+      policyVersion: "vellum.reputation.v10",
+      evaluatedAt: backup.backed_up_at,
+      overall: { score: 5, maximum: 1000 },
+      categories: base.categories.map((category) => ({
+        ...category,
+        score: category.id === "contribution" ? 5 : 0,
+      })),
+      evidence: [
+        {
+          claim: base.evidence[0].claim,
+          issuerDid: RIVET_VERIFIED_PARTNER.issuerDid,
+          schemaId: id,
+          schemaHash: hash,
+          issuedAt: backup.backed_up_at,
+          rivetBackup: backup,
+          contributions: [
+            { category: "contribution", points: 5, ruleId: "rivet-repository-backup.v10" },
+          ],
+        },
+      ],
+    };
+    const result = await fetchReputation(
+      DID,
+      mock(async () => Response.json(body)),
+    );
+    if (result.status !== "available") throw new Error("Expected an available score");
+    const markup = renderToStaticMarkup(
+      createElement(ReputationEvidenceItem, {
+        evidence: result.evidence[0],
+        evaluatedAt: result.evaluatedAt,
+      }),
+    );
+    expect(markup).toContain("Rivet backup");
+    expect(markup).toContain(backup.repository);
+    expect(markup).toContain(backup.snapshot_tx_hash);
+    expect(markup).toContain("contribution +5");
+    expect(markup).not.toContain("CKBoost");
   });
 
   test("accepts and renders scored CKBoost completion evidence", async () => {

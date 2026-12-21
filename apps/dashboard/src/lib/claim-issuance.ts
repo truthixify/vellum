@@ -41,6 +41,7 @@ const HEX_32_PATTERN = /^0x[0-9a-f]{64}$/;
 const RECOGNIZED_SCHEMA_ISSUER_DIDS: Readonly<Partial<Record<VellumSchemaId, readonly string[]>>> =
   {
     "ckboost.quest.v1": VELLUM_REPUTATION_POLICY.ckboost.issuerDids,
+    "rivet.repository-backup.v1": VELLUM_REPUTATION_POLICY.rivet.issuerDids,
     "vellum.social.github.v1": VELLUM_REPUTATION_POLICY.github.issuerDids,
     "vellum.contribution.github.v1": VELLUM_REPUTATION_POLICY.github.issuerDids,
     "vellum.social.discord.v1": VELLUM_REPUTATION_POLICY.discord.issuerDids,

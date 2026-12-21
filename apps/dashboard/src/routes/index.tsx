@@ -1,7 +1,6 @@
 import { useCcc } from "@ckb-ccc/connector-react";
 import {
   BLUESKY_CLAIM_SCHEMA_ID,
-  CKBOOST_QUEST_CLAIM_SCHEMA_ID,
   DISCORD_CLAIM_SCHEMA_ID,
   DISCORD_COMMUNITY_CLAIM_SCHEMA_ID,
   GITHUB_CLAIM_SCHEMA_ID,
@@ -23,10 +22,6 @@ import type { AvailableReputation, ReputationResponse } from "@/lib/reputation";
 type ReputationEvidence = AvailableReputation["evidence"][number];
 type AccountEvidence = Extract<ReputationEvidence, { account: unknown }>;
 type ReputationAccount = AccountEvidence["account"];
-type CkboostEvidence = Extract<
-  ReputationEvidence,
-  { schemaId: typeof CKBOOST_QUEST_CLAIM_SCHEMA_ID }
->;
 
 export const Route = createFileRoute("/")({ component: Overview });
 
@@ -77,8 +72,10 @@ function accountEvidence<SchemaId extends AccountEvidence["schemaId"]>(
   );
 }
 
-function ckboostEvidenceLabel(evidence: CkboostEvidence): string {
-  return `CKBoost · ${evidence.ckboostQuest.questTitle}`;
+function evidenceLabel(evidence: ReputationEvidence): string {
+  if ("rivetBackup" in evidence) return `Rivet · ${evidence.rivetBackup.repository}`;
+  if ("ckboostQuest" in evidence) return `CKBoost · ${evidence.ckboostQuest.questTitle}`;
+  return `${platformLabel(evidence.account.platform)} · ${accountLabel(evidence.account)}`;
 }
 
 function Overview() {
@@ -571,19 +568,17 @@ function EvidenceLedger({ result }: { result: ReputationResponse | undefined }) 
               key={`${evidence.claim.transactionHash}:${evidence.claim.outputIndex}`}
             >
               <span>
-                <strong>
-                  {"ckboostQuest" in evidence
-                    ? ckboostEvidenceLabel(evidence)
-                    : `${platformLabel(evidence.account.platform)} · ${accountLabel(evidence.account)}`}
-                </strong>
+                <strong>{evidenceLabel(evidence)}</strong>
                 <small>
-                  {"ckboostQuest" in evidence
-                    ? `${evidence.ckboostQuest.campaignTitle} · completed ${formatDate(evidence.ckboostQuest.completedAt)}`
-                    : "community" in evidence
-                      ? evidence.community.memberships
-                          .map((membership) => membership.community_name)
-                          .join(", ")
-                      : evidence.schemaId}
+                  {"rivetBackup" in evidence
+                    ? `Backed up ${formatDate(evidence.rivetBackup.backed_up_at)}`
+                    : "ckboostQuest" in evidence
+                      ? `${evidence.ckboostQuest.campaignTitle} · completed ${formatDate(evidence.ckboostQuest.completedAt)}`
+                      : "community" in evidence
+                        ? evidence.community.memberships
+                            .map((membership) => membership.community_name)
+                            .join(", ")
+                        : evidence.schemaId}
                 </small>
               </span>
               <span className="mono" title={evidence.issuerDid}>

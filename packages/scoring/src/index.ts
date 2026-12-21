@@ -9,6 +9,7 @@ export {
   VELLUM_REPUTATION_POLICY_V7,
   VELLUM_REPUTATION_POLICY_V8,
   VELLUM_REPUTATION_POLICY_V9,
+  VELLUM_REPUTATION_POLICY_V10,
 } from "./policy.js";
 export { scoreCkbIdlReleases, type CkbIdlReleasePolicy } from "./ckb-idl.js";
 export {
@@ -16,13 +17,21 @@ export {
   CKBOOST_QUEST_REGISTRY_V1,
   CKBOOST_QUEST_REGISTRY_V2,
   CKBOOST_QUEST_REGISTRY_V3,
-  CKBOOST_VERIFIED_PARTNER,
-  VERIFIED_REPUTATION_PARTNERS,
   ckboostQuestKey,
   scoreCkboostQuestHistory,
 } from "./ckboost.js";
+export {
+  CKBOOST_VERIFIED_PARTNER,
+  RIVET_VERIFIED_PARTNER,
+  VERIFIED_REPUTATION_PARTNERS,
+} from "./partners.js";
 export type { CkboostEligibleQuest, CkboostQuestClassification } from "./ckboost.js";
-export { scoreReputation, scoreReputationV7, scoreReputationV8 } from "./score.js";
+export {
+  scoreReputation,
+  scoreReputationV7,
+  scoreReputationV8,
+  scoreReputationV9,
+} from "./score.js";
 export { parseReputationApiBody } from "./public-api.js";
 export type {
   AvailableReputation,
@@ -53,6 +62,7 @@ export type {
   ReputationPolicyV7,
   ReputationPolicyV8,
   ReputationPolicyV9,
+  ReputationPolicyV10,
   ReputationGithubArtifact,
   GithubArtifactScoreRule,
   ReputationRecencyBand,

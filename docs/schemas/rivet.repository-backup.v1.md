@@ -52,5 +52,9 @@ The schema describes evidence but does not make an issuer trusted or assign repu
 Readers must independently allowlist the Rivet issuer DID and decide whether this evidence is
 relevant to their policy.
 
+[Vellum scoring policy v10](../reputation-scoring.md#rivet-repository-backups) awards 5 Contribution
+points per distinct public repository, up to 25 per profile, for eligible receipts from
+`did:ckb:6jqzdh52zsc7ywbtfrexcewuor3vyxt3`.
+
 This v1 manifest and hash are immutable. Any field or semantic change requires a new schema version
 under the [registry versioning rules](./README.md#versioning).

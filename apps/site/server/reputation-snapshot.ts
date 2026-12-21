@@ -20,6 +20,7 @@ const REVIEWED_ISSUERS = new Set<string>([
   ...VELLUM_REPUTATION_POLICY.telegram.issuerDids,
   ...VELLUM_REPUTATION_POLICY.bluesky.issuerDids,
   ...VELLUM_REPUTATION_POLICY.ckboost.issuerDids,
+  ...VELLUM_REPUTATION_POLICY.rivet.issuerDids,
 ]);
 
 async function scan(client: ccc.Client, script: ccc.ScriptInfoLike, withData: boolean) {

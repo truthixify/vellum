@@ -44,6 +44,7 @@ describe("Explore page", () => {
     expect(html).toContain("Find a public profile by DID");
     expect(html).toContain(profilePath(VELLUM_REPUTATION_POLICY.github.issuerDids[0]));
     expect(html).toContain(profilePath(CKBOOST_VERIFIED_PARTNER.issuerDid));
+    expect(html).toContain(profilePath(VELLUM_REPUTATION_POLICY.rivet.issuerDids[0]));
     expect(html).toContain("/demo/governance");
     expect(html).toContain("Registered schema");
     expect(html).toContain("Filter integrations");

@@ -29,6 +29,7 @@ describe("claim issuance forms", () => {
     const ckboostIssuer = VELLUM_REPUTATION_POLICY.ckboost.issuerDids[0];
     const recognizedPairs = [
       [ckboostIssuer, "ckboost.quest.v1"],
+      [VELLUM_REPUTATION_POLICY.rivet.issuerDids[0], "rivet.repository-backup.v1"],
       [VELLUM_REPUTATION_POLICY.github.issuerDids[0], "vellum.social.github.v1"],
       [VELLUM_REPUTATION_POLICY.github.issuerDids[0], "vellum.contribution.github.v1"],
       [VELLUM_REPUTATION_POLICY.discord.issuerDids[0], "vellum.social.discord.v1"],
@@ -61,7 +62,7 @@ describe("claim issuance forms", () => {
       "unconfigured",
     );
     expect(registeredSchemaIssuerRecognition(ckboostIssuer, "rivet.repository-backup.v1")).toBe(
-      "unconfigured",
+      "unrecognized",
     );
     expect(registeredSchemaIssuerRecognition(ckboostIssuer, "kweela.level-achieved.v1")).toBe(
       "unconfigured",

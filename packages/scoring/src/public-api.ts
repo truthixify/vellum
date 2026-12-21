@@ -16,6 +16,9 @@ import {
   GITHUB_CONTRIBUTION_CLAIM_SCHEMA_HASH,
   GITHUB_CONTRIBUTION_CLAIM_SCHEMA_ID,
   GITHUB_CONTRIBUTION_WINDOW_SECONDS,
+  RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_HASH,
+  RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_ID,
+  parseRivetRepositoryBackupClaimPayload,
   TELEGRAM_CLAIM_SCHEMA_HASH,
   TELEGRAM_CLAIM_SCHEMA_ID,
   TELEGRAM_COMMUNITY_CLAIM_SCHEMA_HASH,
@@ -24,11 +27,17 @@ import {
 } from "@vellum/schemas";
 
 import { ckboostQuestKey, scoreCkboostQuestHistory } from "./ckboost.js";
-import { VELLUM_REPUTATION_POLICY, VELLUM_REPUTATION_POLICY_V8 } from "./policy.js";
+import {
+  VELLUM_REPUTATION_POLICY,
+  VELLUM_REPUTATION_POLICY_V8,
+  VELLUM_REPUTATION_POLICY_V9,
+} from "./policy.js";
+import { scoreRivetBackups } from "./rivet.js";
 
 const githubIssuers = new Set<string>(VELLUM_REPUTATION_POLICY.github.issuerDids);
 const policyVersionSchema = z.enum([
   VELLUM_REPUTATION_POLICY.version,
+  VELLUM_REPUTATION_POLICY_V9.version,
   VELLUM_REPUTATION_POLICY_V8.version,
 ]);
 
@@ -426,6 +435,26 @@ const evidenceSchema = z.discriminatedUnion("schemaId", [
       ckboostQuest: ckboostQuestEvidenceSchema,
     })
     .strict(),
+  z
+    .object({
+      ...evidenceFields,
+      schemaId: z.literal(RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_ID),
+      schemaHash: z.literal(RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_HASH),
+      issuerDid: z.literal(VELLUM_REPUTATION_POLICY.rivet.issuerDids[0]),
+      rivetBackup: z.unknown().transform((payload, context) => {
+        try {
+          return parseRivetRepositoryBackupClaimPayload(payload);
+        } catch {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Invalid Rivet backup.",
+            fatal: true,
+          });
+          return z.NEVER;
+        }
+      }),
+    })
+    .strict(),
 ]);
 
 const availableReputationSchema = z
@@ -456,6 +485,7 @@ const availableReputationSchema = z
         schemaHash: z.string().optional(),
         reason: z.enum([
           "additional-account",
+          "duplicate-backup",
           "duplicate-claim",
           "duplicate-completion",
           "expired",
@@ -646,12 +676,12 @@ const availableReputationSchema = z
     );
     const completionKeys = new Set<string>();
     const scoredCampaigns = new Set<string>();
-    const nonCkboostContributionPoints = value.evidence
-      .filter((evidence) => evidence.schemaId !== CKBOOST_QUEST_CLAIM_SCHEMA_ID)
+    const priorContributionPoints = value.evidence
+      .filter((evidence) => !("ckboostQuest" in evidence) && !("rivetBackup" in evidence))
       .flatMap((evidence) => evidence.contributions)
       .filter((contribution) => contribution.category === "contribution")
       .reduce((total, contribution) => total + contribution.points, 0);
-    let availableContributionPoints = categoryMaximums.contribution - nonCkboostContributionPoints;
+    let availableContributionPoints = categoryMaximums.contribution - priorContributionPoints;
     let completionUnits = 0;
     const ckboostEvidenceIsConsistent = ckboostEvidence.every((evidence) => {
       const quest = evidence.ckboostQuest;
@@ -691,6 +721,31 @@ const availableReputationSchema = z
         contributionsMatch
       );
     });
+    const rivet = VELLUM_REPUTATION_POLICY.rivet;
+    const backups = value.evidence.flatMap((evidence) =>
+      "rivetBackup" in evidence
+        ? [{ claimId: evidence.claim.claimId, payload: evidence.rivetBackup, evidence }]
+        : [],
+    );
+    const rivetEvidenceIsConsistent = scoreRivetBackups(
+      backups,
+      rivet,
+      availableContributionPoints,
+    ).every(({ candidate, duplicate, points }) => {
+      const { payload, evidence } = candidate;
+      const [contribution] = evidence.contributions;
+      return (
+        value.policyVersion === VELLUM_REPUTATION_POLICY.version &&
+        !duplicate &&
+        payload.backed_up_at <= evidence.issuedAt &&
+        (points === 0
+          ? evidence.contributions.length === 0
+          : evidence.contributions.length === 1 &&
+            contribution.category === "contribution" &&
+            contribution.points === points &&
+            contribution.ruleId === rivet.contributionRuleId)
+      );
+    });
     if (
       value.overall.score > value.overall.maximum ||
       value.categories.some((category) => category.score > category.maximum) ||
@@ -705,6 +760,8 @@ const availableReputationSchema = z
       !communityEvidenceIsConsistent ||
       !githubEvidenceIsConsistent ||
       !ckboostEvidenceIsConsistent ||
+      !rivetEvidenceIsConsistent ||
+      new Set(backups.map((backup) => backup.claimId)).size !== backups.length ||
       value.evidence.some(
         (evidence) =>
           evidence.issuedAt > value.evaluatedAt ||

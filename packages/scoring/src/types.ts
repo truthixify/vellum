@@ -5,6 +5,7 @@ import type {
   GithubContributionArtifactKind,
   GithubContributionClassification,
   TelegramCommunityMembership,
+  RivetRepositoryBackupClaimPayload,
 } from "@vellum/schemas";
 import type { ReadClaimsResult } from "@usevellum/sdk";
 
@@ -150,6 +151,16 @@ export type ReputationPolicyV9 = ReputationPolicyV8 & {
   github: { contributionHistory: "unique-pull-requests" };
 };
 
+export type ReputationPolicyV10 = ReputationPolicyV9 & {
+  rivet: {
+    issuerDids: readonly string[];
+    backupSchema: { id: string; hash: string };
+    pointsPerRepository: number;
+    maximum: number;
+    contributionRuleId: string;
+  };
+};
+
 export type ReputationClaimReference = {
   claimId?: string;
   transactionHash: string;
@@ -216,6 +227,7 @@ export type ReputationEvidence = {
     eligibleArtifactCount: number;
     artifacts: readonly ReputationGithubArtifact[];
   };
+  rivetBackup?: RivetRepositoryBackupClaimPayload;
   ckboostQuest?: {
     registryVersion: string;
     campaignTypeId: string;
@@ -235,6 +247,7 @@ export type ReputationEvidence = {
 
 export type ReputationExclusionReason =
   | "additional-account"
+  | "duplicate-backup"
   | "duplicate-claim"
   | "duplicate-completion"
   | "expired"

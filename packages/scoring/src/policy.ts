@@ -13,6 +13,8 @@ import {
   GITHUB_CONTRIBUTION_CLAIM_SCHEMA_ID,
   GITHUB_CONTRIBUTION_CLAIM_TTL_SECONDS,
   GITHUB_CONTRIBUTION_WINDOW_SECONDS,
+  RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_HASH,
+  RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_ID,
   TELEGRAM_CLAIM_SCHEMA_HASH,
   TELEGRAM_CLAIM_SCHEMA_ID,
   TELEGRAM_COMMUNITY_CLAIM_SCHEMA_HASH,
@@ -30,14 +32,15 @@ import type {
   ReputationPolicyV7,
   ReputationPolicyV8,
   ReputationPolicyV9,
+  ReputationPolicyV10,
 } from "./types.js";
 import {
   CKBOOST_HISTORY_SCORING,
   CKBOOST_QUEST_REGISTRY_V1,
   CKBOOST_QUEST_REGISTRY_V2,
   CKBOOST_QUEST_REGISTRY_V3,
-  CKBOOST_VERIFIED_PARTNER,
 } from "./ckboost.js";
+import { CKBOOST_VERIFIED_PARTNER, RIVET_VERIFIED_PARTNER } from "./partners.js";
 
 const DAY_SECONDS = 86_400;
 
@@ -486,4 +489,19 @@ export const VELLUM_REPUTATION_POLICY_V9 = freezePolicyV6({
   },
 } as const satisfies ReputationPolicyV9);
 
-export const VELLUM_REPUTATION_POLICY = VELLUM_REPUTATION_POLICY_V9;
+export const VELLUM_REPUTATION_POLICY_V10 = Object.freeze({
+  ...VELLUM_REPUTATION_POLICY_V9,
+  version: "vellum.reputation.v10",
+  rivet: Object.freeze({
+    issuerDids: Object.freeze([RIVET_VERIFIED_PARTNER.issuerDid]),
+    backupSchema: Object.freeze({
+      id: RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_ID,
+      hash: RIVET_REPOSITORY_BACKUP_CLAIM_SCHEMA_HASH,
+    }),
+    pointsPerRepository: 5,
+    maximum: 25,
+    contributionRuleId: "rivet-repository-backup.v10",
+  }),
+} as const satisfies ReputationPolicyV10);
+
+export const VELLUM_REPUTATION_POLICY = VELLUM_REPUTATION_POLICY_V10;

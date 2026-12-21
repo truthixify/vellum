@@ -5,6 +5,7 @@ import {
   parseDiscordCommunityClaimPayload,
   parseGithubClaimPayload,
   parseGithubContributionClaimPayload,
+  parseRivetRepositoryBackupClaimPayload,
   parseTelegramClaimPayload,
   parseTelegramCommunityClaimPayload,
   type DiscordClaimPayload,
@@ -15,6 +16,7 @@ import {
   type TelegramCommunityClaimPayload,
   type BlueskyClaimPayload,
   type CkboostQuestClaimPayload,
+  type RivetRepositoryBackupClaimPayload,
 } from "@vellum/schemas";
 import type { Claim, ClaimReadFailure } from "@usevellum/sdk";
 
@@ -23,7 +25,9 @@ import {
   VELLUM_REPUTATION_POLICY,
   VELLUM_REPUTATION_POLICY_V7,
   VELLUM_REPUTATION_POLICY_V8,
+  VELLUM_REPUTATION_POLICY_V9,
 } from "./policy.js";
+import { scoreRivetBackups } from "./rivet.js";
 import type {
   AvailableReputationResult,
   ReputationAccount,
@@ -35,12 +39,17 @@ import type {
   ReputationPolicyV7,
   ReputationPolicyV8,
   ReputationPolicyV9,
+  ReputationPolicyV10,
   ReputationRecencyBand,
   ReputationResult,
   ScoreReputationInput,
 } from "./types.js";
 
-type ScoringPolicy = ReputationPolicyV7 | ReputationPolicyV8 | ReputationPolicyV9;
+type ScoringPolicy =
+  | ReputationPolicyV7
+  | ReputationPolicyV8
+  | ReputationPolicyV9
+  | ReputationPolicyV10;
 
 type GithubCandidate = {
   claim: Claim;
@@ -193,6 +202,19 @@ function validatePolicy(policy: ScoringPolicy): void {
   validateSchema(policy.telegram.communitySchema, "Telegram community");
   validateSchema(policy.bluesky.identitySchema, "Bluesky identity");
   validateSchema(policy.ckboost.questSchema, "CKBoost quest");
+  if ("rivet" in policy) {
+    const rule = policy.rivet;
+    validateIssuerDids(rule.issuerDids, "Rivet");
+    validateSchema(rule.backupSchema, "Rivet backup");
+    if (
+      !rule.contributionRuleId ||
+      rule.pointsPerRepository !== 5 ||
+      rule.maximum !== 25 ||
+      rule.maximum > categoryCaps.get("contribution")!
+    ) {
+      throw new TypeError("The reputation policy Rivet scoring rule is invalid");
+    }
+  }
   if (
     !validateAgeBands(policy.identity.tenureBands, categoryCaps.get("tenure")!) ||
     !validateRecencyBands(policy.identity.recencyBands, categoryCaps.get("recency")!) ||
@@ -556,6 +578,10 @@ export function scoreReputationV8(input: ScoreReputationInput): ReputationResult
   return scoreWithPolicy(input, VELLUM_REPUTATION_POLICY_V8);
 }
 
+export function scoreReputationV9(input: ScoreReputationInput): ReputationResult {
+  return scoreWithPolicy(input, VELLUM_REPUTATION_POLICY_V9);
+}
+
 function selectGithubWork(
   candidates: GithubContributionCandidate[],
   github: GithubCandidate | undefined,
@@ -649,6 +675,12 @@ function scoreWithPolicy(input: ScoreReputationInput, policy: ScoringPolicy): Re
   const telegramCommunityCandidates: TelegramCommunityCandidate[] = [];
   const blueskyCandidates: BlueskyCandidate[] = [];
   const ckboostCandidates: CkboostCandidate[] = [];
+  const rivet = "rivet" in policy ? policy.rivet : undefined;
+  const rivetCandidates: {
+    claim: Claim;
+    claimId: string;
+    payload: RivetRepositoryBackupClaimPayload;
+  }[] = [];
   const eligibleCkboostQuests = new Map(
     policy.ckboost.eligibleQuests.map((quest) => [
       ckboostQuestKey(quest.campaignTypeId, quest.questId),
@@ -674,7 +706,9 @@ function scoreWithPolicy(input: ScoreReputationInput, policy: ScoringPolicy): Re
                     ? "bluesky-identity"
                     : claim.schemaHash === policy.ckboost.questSchema.hash
                       ? "ckboost-quest"
-                      : undefined;
+                      : rivet && claim.schemaHash === rivet.backupSchema.hash
+                        ? "rivet-backup"
+                        : undefined;
     if (!kind) {
       excluded.push(
         exclusion(claim, "unsupported-schema", "The claim schema is not scored by this policy."),
@@ -690,7 +724,9 @@ function scoreWithPolicy(input: ScoreReputationInput, policy: ScoringPolicy): Re
           ? policy.telegram.issuerDids
           : kind === "bluesky-identity"
             ? policy.bluesky.issuerDids
-            : policy.ckboost.issuerDids;
+            : kind === "ckboost-quest"
+              ? policy.ckboost.issuerDids
+              : rivet!.issuerDids;
     if (!(trustedIssuers as readonly string[]).includes(claim.issuerDid)) {
       excluded.push(
         exclusion(claim, "untrusted-issuer", "The claim issuer is not trusted by this policy."),
@@ -721,6 +757,7 @@ function scoreWithPolicy(input: ScoreReputationInput, policy: ScoringPolicy): Re
       | TelegramClaimPayload
       | TelegramCommunityClaimPayload
       | BlueskyClaimPayload
+      | RivetRepositoryBackupClaimPayload
       | CkboostQuestClaimPayload;
     try {
       payload =
@@ -738,37 +775,24 @@ function scoreWithPolicy(input: ScoreReputationInput, policy: ScoringPolicy): Re
                     ? parseTelegramCommunityClaimPayload(claim.payload)
                     : kind === "bluesky-identity"
                       ? parseBlueskyClaimPayload(claim.payload)
-                      : parseCkboostQuestClaimPayload(claim.payload);
+                      : kind === "rivet-backup"
+                        ? parseRivetRepositoryBackupClaimPayload(claim.payload)
+                        : parseCkboostQuestClaimPayload(claim.payload);
     } catch {
       excluded.push(exclusion(claim, "malformed-payload", "The claim payload is malformed."));
       continue;
     }
-    const payloadTime =
-      kind === "ckboost-quest"
-        ? (payload as CkboostQuestClaimPayload).completed_at
-        : (
-            payload as
-              | GithubClaimPayload
-              | GithubContributionClaimPayload
-              | DiscordClaimPayload
-              | DiscordCommunityClaimPayload
-              | TelegramClaimPayload
-              | TelegramCommunityClaimPayload
-              | BlueskyClaimPayload
-          ).verified_at;
-    if (
-      (kind === "ckboost-quest" && BigInt(payloadTime) > claim.issuedAt) ||
-      (kind !== "ckboost-quest" && BigInt(payloadTime) !== claim.issuedAt)
-    ) {
-      excluded.push(
-        exclusion(
-          claim,
-          "timestamp-mismatch",
-          kind === "ckboost-quest"
-            ? "The CKBoost completion time is later than the claim issuance time."
-            : "The verification time does not match the claim issuance time.",
-        ),
-      );
+    const timestampError =
+      "backed_up_at" in payload
+        ? BigInt(payload.backed_up_at) > claim.issuedAt &&
+          "The Rivet backup time is later than the claim issuance time."
+        : "completed_at" in payload
+          ? BigInt(payload.completed_at) > claim.issuedAt &&
+            "The CKBoost completion time is later than the claim issuance time."
+          : BigInt(payload.verified_at) !== claim.issuedAt &&
+            "The verification time does not match the claim issuance time.";
+    if (timestampError) {
+      excluded.push(exclusion(claim, "timestamp-mismatch", timestampError));
       continue;
     }
     let ckboostRegistryEntry: Readonly<CkboostEligibleQuest> | undefined;
@@ -836,6 +860,12 @@ function scoreWithPolicy(input: ScoreReputationInput, policy: ScoringPolicy): Re
       });
     } else if (kind === "bluesky-identity") {
       blueskyCandidates.push({ claim, payload: payload as BlueskyClaimPayload });
+    } else if (kind === "rivet-backup") {
+      rivetCandidates.push({
+        claim,
+        claimId: claim.claimId,
+        payload: payload as RivetRepositoryBackupClaimPayload,
+      });
     } else {
       ckboostCandidates.push({
         claim,
@@ -1271,6 +1301,40 @@ function scoreWithPolicy(input: ScoreReputationInput, policy: ScoringPolicy): Re
       },
       contributions,
     });
+  }
+
+  if (rivet) {
+    const available = contributionCategory.maximum - contributionCategory.score;
+    for (const { candidate, duplicate, points } of scoreRivetBackups(
+      rivetCandidates,
+      rivet,
+      available,
+    )) {
+      const { claim, payload } = candidate;
+      if (duplicate) {
+        excluded.push(
+          exclusion(
+            claim,
+            "duplicate-backup",
+            "A backup for this repository or anchor was already recorded.",
+          ),
+        );
+        continue;
+      }
+      contributionCategory.score += points;
+      evidence.push({
+        claim: claimReference(claim),
+        issuerDid: claim.issuerDid,
+        schemaId: rivet.backupSchema.id,
+        schemaHash: claim.schemaHash,
+        issuedAt: Number(claim.issuedAt),
+        rivetBackup: payload,
+        contributions:
+          points > 0
+            ? [{ category: "contribution", points, ruleId: rivet.contributionRuleId }]
+            : [],
+      });
+    }
   }
 
   return {

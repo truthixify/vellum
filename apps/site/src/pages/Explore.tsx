@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { CKBOOST_VERIFIED_PARTNER, VELLUM_REPUTATION_POLICY } from "@vellum/scoring";
+import {
+  CKBOOST_VERIFIED_PARTNER,
+  RIVET_VERIFIED_PARTNER,
+  VELLUM_REPUTATION_POLICY,
+} from "@vellum/scoring";
 import { ProviderMark } from "@vellum/ui";
 import {
   Archive,
@@ -334,6 +338,13 @@ const integrations = [
     action: "Issuer profile",
   },
   {
+    name: "Rivet",
+    kind: "Reviewed issuer",
+    description: "Confirmed public repository backups",
+    href: profilePath(RIVET_VERIFIED_PARTNER.issuerDid),
+    action: "Issuer profile",
+  },
+  {
     name: "CrowdCell",
     kind: "Registered schema",
     description: "Campaign funding records",
@@ -359,13 +370,6 @@ const integrations = [
     kind: "Registered schema",
     description: "Package releases published by developers",
     href: docs + "/schemas/ckb-idl.release-published.v1.md",
-    action: "View schema",
-  },
-  {
-    name: "Rivet",
-    kind: "Registered schema",
-    description: "Confirmed public repository backups",
-    href: docs + "/schemas/rivet.repository-backup.v1.md",
     action: "View schema",
   },
   {
