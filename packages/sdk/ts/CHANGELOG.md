@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+### Patch Changes
+
+- 4c2d8cd: Update the package repository link and example paths for the TypeScript SDK's new location under `packages/sdk/ts`. Package imports and exports are unchanged.
+
 ## 0.2.0
 
 ### Minor Changes
