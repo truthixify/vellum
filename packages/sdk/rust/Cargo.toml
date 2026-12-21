@@ -1,12 +1,15 @@
 [package]
 name = "vellum-sdk"
 version = "0.1.0"
-edition = "2024"
+edition = "2021"
 rust-version = "1.92"
 license = "MIT"
 description = "Read, evaluate and build Vellum Claim Cell transactions on CKB"
 repository = "https://github.com/truthixify/vellum"
-publish = false
+documentation = "https://docs.rs/vellum-sdk"
+keywords = ["ckb", "did", "claims", "vellum"]
+categories = ["api-bindings", "encoding"]
+publish = ["crates-io"]
 
 [features]
 default = ["rpc"]
@@ -25,7 +28,10 @@ getrandom = "0.4"
 ipld-core = { version = "0.4", features = ["serde"] }
 serde_ipld_dagcbor = "0.7"
 thiserror = "2"
-vellum-claim-types = { path = "../../claim-cell-script/crates/claim-types" }
+molecule = { version = "=0.9.2", default-features = false }
+
+[build-dependencies]
+molecule-codegen = { version = "=0.9.2", features = ["compiler-plugin"] }
 
 [dev-dependencies]
 serde_json = "1"

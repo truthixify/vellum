@@ -3,6 +3,7 @@ use std::{
     sync::Arc,
 };
 
+use crate::claim_types::{CLAIM_TYPE_ARGS_LEN, entity};
 use crate::{
     Cell, CellQuery, Chain, Claim, Did, Error, MAX_CLAIM_DATA_SIZE, Order, OutPoint, Script,
     ScriptConfig, Subject,
@@ -11,7 +12,6 @@ use crate::{
 };
 use ckb_types::prelude::*;
 use futures_util::{StreamExt, stream};
-use vellum_claim_types::{CLAIM_TYPE_ARGS_LEN, entity};
 
 #[derive(Debug, Clone)]
 pub struct ClaimFilter {

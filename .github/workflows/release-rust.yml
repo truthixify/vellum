@@ -1,0 +1,88 @@
+name: Release Rust SDK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/sdk/rust/**"
+      - "packages/sdk/claim-v1.vectors.json"
+      - "packages/claim-cell-script/crates/claim-types/src/lib.rs"
+      - "packages/claim-cell-script/molecules/claim.mol"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-rust-sdk
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify Rust release
+    if: github.repository == 'truthixify/vellum' && github.ref == 'refs/heads/main' && vars.RUST_SDK_RELEASES == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: packages/sdk/rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo test --locked
+      - run: cargo test --locked --no-default-features
+      - run: cargo publish --locked --dry-run
+
+  publish:
+    name: Publish a merged Rust release PR
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: crates-io
+    permissions:
+      contents: write
+      pull-requests: read
+      id-token: write
+    outputs:
+      released: ${{ steps.release.outputs.releases_created }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish via crates.io trusted publishing and create a GitHub release
+        id: release
+        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
+        with:
+          command: release
+          version: "0.5.0"
+          manifest_path: packages/sdk/rust/Cargo.toml
+          config: packages/sdk/rust/release-plz.toml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  version:
+    name: Update Rust release PR
+    needs: publish
+    if: needs.publish.outputs.released != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Update the version and changelog
+        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
+        with:
+          command: release-pr
+          version: "0.5.0"
+          manifest_path: packages/sdk/rust/Cargo.toml
+          config: packages/sdk/rust/release-plz.toml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

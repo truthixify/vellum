@@ -78,9 +78,10 @@ impl Signer for SignerConfig {
                     .map_err(|_| Error::Transaction("expected WitnessArgs for signer group"))?
             };
             let placeholder = Bytes::copy_from_slice(&self.placeholder);
-            if let Some(previous) = args.lock().to_opt()
-                && !previous.is_empty()
-                && previous.raw_data() != placeholder
+            if args
+                .lock()
+                .to_opt()
+                .is_some_and(|previous| !previous.is_empty() && previous.raw_data() != placeholder)
             {
                 return Err(Error::Transaction(
                     "cannot replace an existing lock witness",

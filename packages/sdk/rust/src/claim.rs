@@ -1,8 +1,8 @@
 use std::{fmt, str::FromStr};
 
+use crate::claim_types::{entity, parse_claim};
 use ckb_types::prelude::{Builder, Entity, Reader};
 use data_encoding::BASE32_NOPAD;
-use vellum_claim_types::{entity, parse_claim};
 
 use crate::{Error, Ipld, MAX_CLAIM_DATA_SIZE, ParseError};
 

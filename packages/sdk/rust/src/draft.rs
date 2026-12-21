@@ -264,7 +264,7 @@ impl Draft {
                 continue;
             }
             let hash = lock.args().raw_data();
-            if hash.len() != 32 {
+            if hash.len() != crate::claim_types::DID_LOCK_ARGS_LEN {
                 return Err(Error::Identity("invalid DID Lock arguments"));
             }
             let matches = |c: &Cell| {

@@ -1,0 +1,8 @@
+[workspace]
+release_always = false
+pr_branch_prefix = "release-rust-sdk-"
+pr_name = "Release vellum-sdk {{ version }}"
+git_tag_name = "vellum-sdk-v{{ version }}"
+git_release_name = "vellum-sdk {{ version }}"
+git_release_latest = false
+features_always_increment_minor = true

@@ -17,8 +17,7 @@ fn deployment(value: &Value) -> Deployment {
 
 #[test]
 fn matches_typescript_output_data_capacity_and_claim_ids() {
-    let vectors: Vec<Value> =
-        serde_json::from_str(include_str!("../../claim-v1.vectors.json")).unwrap();
+    let vectors: Vec<Value> = serde_json::from_str(include_str!("claim-v1.vectors.json")).unwrap();
     assert_eq!(vectors.len(), 2);
     for vector in vectors {
         let scripts = ClaimScripts {

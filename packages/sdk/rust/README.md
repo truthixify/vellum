@@ -3,15 +3,14 @@
 Read live claims, check policies and build unsigned transactions in Rust. The crate uses the same Molecule schema
 and parser as Vellum's on-chain contract. It connects directly to CKB. The codecs and policy checks work offline.
 
-## Install from source
+## Install
 
-Use Rust 1.92 or newer. Keep the repository checkout intact so Cargo can load the sibling
-`vellum-claim-types` crate. Adjust this path relative to your application's `Cargo.toml`.
-The crate is unpublished.
+Use Rust 1.92 or newer. Add the SDK to your Cargo project with `cargo add vellum-sdk`.
+The crate includes the claim schema and parser. The JSON example below also uses `serde_json`.
 
 ```toml
 [dependencies]
-vellum-sdk = { path = "../vellum/packages/sdk/rust" }
+vellum-sdk = "0.1"
 serde_json = "1"
 ```
 
@@ -156,3 +155,21 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 cargo test --locked --no-default-features
 ```
+
+## Releases
+
+The repository uses symlinks to share the contract parser, schema and compatibility vectors.
+Enable symlink support when working from a Git checkout. Cargo includes the actual files in the
+published archive. CI builds that archive and reruns the tests against its contents.
+
+Changes to the Rust SDK on `main` trigger [release-plz](https://release-plz.dev/) to open or
+update a version and changelog PR. Use `feat:` for a minor release and `fix:` for a patch.
+Review the proposed version and changelog before merging. A merged release PR publishes the
+crate, tags `vellum-sdk-v<version>` and creates the GitHub release. TypeScript versions and
+releases are independent.
+
+The initial version requires a maintainer to run `cargo publish --locked` from the merged
+source. For subsequent versions, configure crates.io trusted publishing for
+`truthixify/vellum`, workflow `release-rust.yml`, environment `crates-io`, and enable the
+GitHub repository variable `RUST_SDK_RELEASES=true`. Only the publish job has permission to
+request a short-lived OIDC token. No Cargo registry token is stored in GitHub.

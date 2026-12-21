@@ -1,5 +1,5 @@
+use crate::claim_types::CLAIM_TYPE_ARGS_LEN;
 use ckb_types::{bytes::Bytes, core::Capacity, prelude::*};
-use vellum_claim_types::CLAIM_TYPE_ARGS_LEN;
 
 use crate::{CellOutput, Claim, Did, Error, Script, ScriptHashType};
 

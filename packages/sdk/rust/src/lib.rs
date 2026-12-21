@@ -3,6 +3,11 @@
 mod cell;
 mod chain;
 mod claim;
+#[allow(
+    unused_attributes,
+    reason = "The shared parser is also a standalone no_std contract crate."
+)]
+mod claim_types;
 mod draft;
 mod funding;
 mod policy;
@@ -21,6 +26,7 @@ pub use rpc::RpcClient;
 pub use signer::*;
 pub use write::*;
 
+pub use crate::claim_types::{MAX_CLAIM_DATA_SIZE, ParseError};
 pub use cell::{BuiltClaimCell, ClaimScripts, DecodedClaimCell, Deployment};
 pub use ckb_types;
 pub use ckb_types::{
@@ -29,7 +35,6 @@ pub use ckb_types::{
 };
 pub use claim::{Claim, Did};
 pub use ipld_core::ipld::Ipld;
-pub use vellum_claim_types::{MAX_CLAIM_DATA_SIZE, ParseError};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum Error {
