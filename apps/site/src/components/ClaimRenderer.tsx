@@ -8,6 +8,7 @@ import {
   githubContributionSchema,
   githubIdentitySchema,
   klaveroqMilestoneSettlementSchema,
+  kweelaLevelAchievedSchema,
   parseBlueskyClaimPayload,
   parseCkboostQuestClaimPayload,
   parseCrowdcellCampaignFundedClaimPayload,
@@ -18,6 +19,7 @@ import {
   parseKlaveroqMilestoneSettlementClaimPayload,
   parseRivetRepositoryBackupClaimPayload,
   rivetRepositoryBackupSchema,
+  parseKweelaLevelAchievedClaimPayload,
   parseTelegramClaimPayload,
   parseTelegramCommunityClaimPayload,
   telegramCommunitySchema,
@@ -29,6 +31,7 @@ import {
   AlertCircle,
   Archive,
   ArrowUpRight,
+  BadgeCheck,
   Braces,
   CircleDollarSign,
   Handshake,
@@ -558,6 +561,37 @@ function renderRivetRepositoryBackupClaim(
   );
 }
 
+function renderKweelaLevelAchievedClaim(
+  payload: ReturnType<typeof parseKweelaLevelAchievedClaimPayload>,
+) {
+  return (
+    <ClaimFrame
+      mark={<BadgeCheck size={18} aria-hidden="true" />}
+      schemaId={kweelaLevelAchievedSchema.id}
+      title={`Level ${payload.level} achieved`}
+      description="Kweela level achievement recorded by the issuer."
+      profileUrl={`https://kweela.com/${encodeURIComponent(payload.profile_slug)}`}
+      profileLabel="Kweela profile"
+    >
+      <ClaimFacts
+        facts={[
+          { label: "Level", value: payload.level },
+          { label: "Level policy", value: payload.level_policy_version },
+          { label: "Profile", value: `@${payload.profile_slug}` },
+        ]}
+      />
+      <ul className="claim-renderer__records">
+        <li>
+          <span>
+            <strong>Kweela account</strong>
+            <small>Account ID {payload.account_id}</small>
+          </span>
+        </li>
+      </ul>
+    </ClaimFrame>
+  );
+}
+
 function ArtifactRow({ artifact }: { artifact: GithubContributionArtifact }) {
   return (
     <li>
@@ -726,6 +760,11 @@ const registrations = [
     rivetRepositoryBackupSchema,
     parseRivetRepositoryBackupClaimPayload,
     renderRivetRepositoryBackupClaim,
+  ),
+  defineClaimRenderer(
+    kweelaLevelAchievedSchema,
+    parseKweelaLevelAchievedClaimPayload,
+    renderKweelaLevelAchievedClaim,
   ),
   defineClaimRenderer(githubIdentitySchema, parseGithubClaimPayload, renderGithubIdentityClaim),
   defineClaimRenderer(discordIdentitySchema, parseDiscordClaimPayload, renderDiscordIdentityClaim),

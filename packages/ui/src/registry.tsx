@@ -8,24 +8,7 @@ import {
   type SVGProps,
 } from "react";
 
-export function VellumMark({ size = 20, className = "" }: { size?: number; className?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 20 20" className={className} aria-hidden="true">
-      <path d="M6 2H2v16h4" fill="none" stroke="var(--primary)" strokeWidth="1.6" />
-      <path d="M14 2h4v16h-4" fill="none" stroke="var(--primary)" strokeWidth="1.6" />
-      <rect x="8" y="8" width="4" height="4" fill="var(--ink)" />
-    </svg>
-  );
-}
-
-export function Wordmark({ compact = false }: { compact?: boolean }) {
-  return (
-    <span className="v-wordmark">
-      <VellumMark size={compact ? 18 : 20} />
-      {!compact && <span>Vellum</span>}
-    </span>
-  );
-}
+export { VellumMark, Wordmark } from "./wordmark";
 
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 

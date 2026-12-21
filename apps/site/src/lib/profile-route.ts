@@ -3,6 +3,10 @@ export type ProfileRoute =
   | { kind: "profile"; did: string }
   | { kind: "invalid" };
 
+export function canonicalProfileDid(value: string | undefined): string | undefined {
+  return value && /^did:ckb:[a-zA-Z2-7]{32}$/.test(value) ? value.toLowerCase() : undefined;
+}
+
 export function profilePath(did: string): string {
   return `/profile/${encodeURIComponent(did)}`;
 }
@@ -16,7 +20,8 @@ export function profileRouteFromPath(pathname: string): ProfileRoute | null {
   if (!encodedDid || encodedDid.includes("/")) return { kind: "invalid" };
 
   try {
-    return { kind: "profile", did: decodeURIComponent(encodedDid) };
+    const did = canonicalProfileDid(decodeURIComponent(encodedDid));
+    return did ? { kind: "profile", did } : { kind: "invalid" };
   } catch {
     return { kind: "invalid" };
   }

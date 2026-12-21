@@ -17,7 +17,7 @@ const PAGE_ANCHORS: Record<DocsPage, readonly string[]> = {
   index: ["choose-path", "record-model", "network-scope", "reference"],
   builders: ["create", "profile", "verify", "score", "share"],
   issuers: ["issuer-identity", "schema", "capacity", "issue", "signer"],
-  integrators: ["install", "read", "results", "schemas", "renderers", "trust"],
+  integrators: ["accounts", "install", "read", "results", "schemas", "renderers", "trust"],
   governance: ["policy", "client-gate", "server-gate", "boundaries", "testnet-evidence"],
   identity: ["install", "resolve", "states", "profile"],
 };
@@ -60,11 +60,16 @@ describe("documentation site", () => {
     expect(builders).toContain('href="https://dashboard.usevellum.xyz/verify"');
     expect(builders).toContain('href="https://dashboard.usevellum.xyz/reputation"');
     expect(builders).toContain('href="/profile"');
+    expect(builders).toContain("vellum.reputation.v9");
+    expect(builders).toContain("Each pull request counts once");
+    expect(builders).toContain("Discord and Telegram membership claims expire");
     expect(builders).toMatch(/document(?:'|&#x27;)s <code>services\.profile<\/code>/);
     expect(builders).toContain("Open <code>/profile/");
     expect(issuers).toContain("CKB_HASH(JCS(manifest))");
     expect(issuers).toContain("issuerSigner");
     expect(issuers).toContain("Issue a claim");
+    expect(integrators).toContain("GET /api/resolve/github/42");
+    expect(integrators).toContain("docs/social-account-lookup.md");
     expect(integrators).toContain("evaluationTime");
     expect(integrators).toContain("claim.schemaHash");
     expect(integrators).toContain("apps/site/src/components/ClaimRenderer.tsx");

@@ -139,7 +139,37 @@ export const CKBOOST_QUEST_REGISTRY_V2 = Object.freeze({
   ]),
 });
 
-export const CKBOOST_QUEST_REGISTRY = CKBOOST_QUEST_REGISTRY_V2;
+const fiberProductHackathon = {
+  campaignTypeId: "0x279c0e333974713deec12ddb210bb787ae07ae54b884cbc141d26fe9f03ca450",
+  campaignTitle: "Show Me the Use Case: Fiber Network Product Hackathon",
+} as const;
+
+export const CKBOOST_QUEST_REGISTRY_V3 = Object.freeze({
+  version: "ckboost.eligible-quests.v3",
+  quests: Object.freeze([
+    ...CKBOOST_QUEST_REGISTRY_V2.quests,
+    quest({
+      ...fiberProductHackathon,
+      questId: 1,
+      questTitle: "Registration",
+      classification: "participation",
+    }),
+    quest({
+      ...fiberProductHackathon,
+      questId: 2,
+      questTitle: "Share your project details",
+      classification: "contribution",
+    }),
+    quest({
+      ...fiberProductHackathon,
+      questId: 3,
+      questTitle: "Project submission",
+      classification: "delivery",
+    }),
+  ]),
+});
+
+export const CKBOOST_QUEST_REGISTRY = CKBOOST_QUEST_REGISTRY_V3;
 
 export const CKBOOST_HISTORY_SCORING = Object.freeze({
   completionUnits: Object.freeze({

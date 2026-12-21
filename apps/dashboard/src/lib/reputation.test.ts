@@ -3,6 +3,7 @@ import {
   CKBOOST_QUEST_CLAIM_SCHEMA_HASH,
   CKBOOST_QUEST_CLAIM_SCHEMA_ID,
   discordSnowflakeTimestamp,
+  GITHUB_CONTRIBUTION_CLAIM_TTL_SECONDS,
 } from "@vellum/schemas";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -19,7 +20,7 @@ function availableResponse() {
     network: "ckb_testnet",
     subject: DID,
     status: "available",
-    policyVersion: "vellum.reputation.v7",
+    policyVersion: "vellum.reputation.v9",
     evaluatedAt: 1_800_000_000,
     overall: { score: 200, maximum: 1_000 },
     categories: [
@@ -71,7 +72,7 @@ function discordAvailableResponse() {
     network: "ckb_testnet",
     subject: DID,
     status: "available",
-    policyVersion: "vellum.reputation.v7",
+    policyVersion: "vellum.reputation.v9",
     evaluatedAt: 1_800_000_000,
     overall: { score: 360, maximum: 1_000 },
     categories: [
@@ -159,7 +160,7 @@ function telegramAvailableResponse() {
     network: "ckb_testnet",
     subject: DID,
     status: "available",
-    policyVersion: "vellum.reputation.v7",
+    policyVersion: "vellum.reputation.v9",
     evaluatedAt: 1_800_000_000,
     overall: { score: 140, maximum: 1_000 },
     categories: [
@@ -220,7 +221,7 @@ function blueskyAvailableResponse() {
     network: "ckb_testnet",
     subject: DID,
     status: "available",
-    policyVersion: "vellum.reputation.v7",
+    policyVersion: "vellum.reputation.v9",
     evaluatedAt: 1_800_000_000,
     overall: { score: 100, maximum: 1_000 },
     categories: [
@@ -328,7 +329,7 @@ function ckboostAvailableResponse() {
         schemaHash: CKBOOST_QUEST_CLAIM_SCHEMA_HASH,
         issuedAt: 1_799_600_000,
         ckboostQuest: {
-          registryVersion: "ckboost.eligible-quests.v2",
+          registryVersion: "ckboost.eligible-quests.v3",
           campaignTypeId: "0x8d559528984762ea54f7b6f7286921399d71e63f71d9d32847d5a59b17f5c6ab",
           campaignTitle: "Build on CKB: Campaign #01",
           questId: 1,
@@ -345,7 +346,7 @@ function ckboostAvailableResponse() {
           {
             category: "contribution",
             points: 20,
-            ruleId: "ckboost-completion-history.v7",
+            ruleId: "ckboost-completion-history.v8",
           },
         ],
       },
@@ -481,7 +482,9 @@ describe("reputation API client", () => {
     }
 
     expect(result.categories[1]).toMatchObject({ id: "contribution", score: 20 });
-    const markup = renderToStaticMarkup(createElement(ReputationEvidenceItem, { evidence }));
+    const markup = renderToStaticMarkup(
+      createElement(ReputationEvidenceItem, { evidence, evaluatedAt: result.evaluatedAt }),
+    );
     expect(markup).toContain("Campaign submission");
     expect(markup).toContain("Build on CKB: Campaign #01");
     expect(markup).toContain("CKBoost reward points");
@@ -555,7 +558,9 @@ describe("reputation API client", () => {
       throw new Error("Expected GitHub contribution evidence");
     }
 
-    const markup = renderToStaticMarkup(createElement(GithubContributionArtifacts, { evidence }));
+    const markup = renderToStaticMarkup(
+      createElement(GithubContributionArtifacts, { evidence, evaluatedAt: result.evaluatedAt }),
+    );
 
     expect(markup).toContain("ckb-devrel/ccc");
     expect(markup).toContain("PR #376");
@@ -563,6 +568,20 @@ describe("reputation API client", () => {
     expect(markup).toContain("+60 technical");
     expect(markup).toContain("+30 contribution");
     expect(markup).toContain("Accepted activity");
+    expect(markup).toContain("1 contribution");
+    const historical = renderToStaticMarkup(
+      createElement(ReputationEvidenceItem, {
+        evidence: {
+          ...evidence,
+          githubContributions: { ...evidence.githubContributions, eligibleArtifactCount: 3 },
+        },
+        evaluatedAt: evidence.issuedAt + GITHUB_CONTRIBUTION_CLAIM_TTL_SECONDS,
+      }),
+    );
+    expect(historical).toContain("Historical work");
+    expect(historical).toContain("3 eligible at verification");
+    expect(historical).toContain("+60 technical");
+    expect(historical).toContain("+30 contribution");
   });
 
   test("rejects GitHub contribution evidence with a broken account link or artifact total", async () => {
@@ -627,7 +646,7 @@ describe("reputation API client", () => {
           network: "ckb_testnet",
           subject: DID,
           status: "unavailable",
-          policyVersion: "vellum.reputation.v7",
+          policyVersion: "vellum.reputation.v9",
           evaluatedAt: 1_800_000_000,
           error: { code: "claim-read-unavailable", message: "Indexer unavailable." },
         },
@@ -687,7 +706,7 @@ describe("reputation API client", () => {
         network: "ckb_testnet",
         subject: DID,
         status: "unavailable",
-        policyVersion: "vellum.reputation.v7",
+        policyVersion: "vellum.reputation.v9",
         evaluatedAt: 1_800_000_000,
         error: { code: "claim-read-unavailable", message: "Indexer unavailable." },
       }),

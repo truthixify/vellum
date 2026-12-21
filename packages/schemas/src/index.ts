@@ -29,6 +29,13 @@ export {
   type RivetRepositoryBackupClaimPayload,
 } from "./rivet/repository-backup.v1.js";
 export {
+  KWEELA_LEVEL_ACHIEVED_CLAIM_SCHEMA_HASH,
+  KWEELA_LEVEL_ACHIEVED_CLAIM_SCHEMA_ID,
+  kweelaLevelAchievedClaimSchemaManifest,
+  parseKweelaLevelAchievedClaimPayload,
+  type KweelaLevelAchievedClaimPayload,
+} from "./kweela/level-achieved.v1.js";
+export {
   DEFAULT_AVATAR_BASE,
   PROFILE_SERVICE_KEY,
   PROFILE_SERVICE_TYPE,
@@ -53,6 +60,7 @@ export {
   githubIdentitySchema,
   klaveroqMilestoneSettlementSchema,
   rivetRepositoryBackupSchema,
+  kweelaLevelAchievedSchema,
   telegramCommunitySchema,
   telegramIdentitySchema,
   vellumSchemaRegistry,

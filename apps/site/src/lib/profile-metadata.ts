@@ -1,7 +1,6 @@
 import { profilePath, profileRouteFromPath } from "./profile-route.js";
 
 const PROFILE_ORIGIN = "https://usevellum.xyz";
-const DID_CKB_PATTERN = /^did:ckb:[a-zA-Z2-7]{32}$/;
 
 export type ProfileMetadata = {
   title: string;
@@ -9,13 +8,9 @@ export type ProfileMetadata = {
   canonicalUrl: string;
 };
 
-export function canonicalProfileDid(value: string | undefined): string | undefined {
-  return value && DID_CKB_PATTERN.test(value) ? value : undefined;
-}
-
 export function profileMetadataFromPath(pathname: string): ProfileMetadata {
   const route = profileRouteFromPath(pathname);
-  const did = route?.kind === "profile" ? canonicalProfileDid(route.did) : undefined;
+  const did = route?.kind === "profile" ? route.did : undefined;
   return {
     title: did ? "Public did:ckb profile | Vellum" : "Public profiles | Vellum",
     description: did

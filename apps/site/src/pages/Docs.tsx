@@ -55,6 +55,7 @@ const PAGE_SECTIONS: Record<DocsPage, readonly { id: string; label: string }[]> 
     { id: "signer", label: "Protect the signer" },
   ],
   integrators: [
+    { id: "accounts", label: "Find a DID" },
     { id: "install", label: "Install" },
     { id: "read", label: "Read claims" },
     { id: "results", label: "Handle results" },
@@ -361,9 +362,13 @@ function BuilderDocs() {
       <section id="score" className="docs-section">
         <h2>4. Understand the score</h2>
         <p>
-          Vellum applies the published <code>vellum.reputation.v7</code> policy to active evidence
-          from explicitly trusted issuers. The report shows category points, accepted claims, and
-          exclusions. It is one transparent interpretation, not a universal trust verdict.
+          Under <code>vellum.reputation.v9</code>, verified GitHub work still counts after the
+          30-day snapshot expires. Each pull request counts once while you hold the evidence and a
+          matching verified GitHub identity from a trusted issuer.
+        </p>
+        <p>
+          Refresh GitHub to record new work. Discord and Telegram membership claims expire after 30
+          days. Recency points decrease over time since your last identity verification.
         </p>
         <a className="docs-action" href={dashboardUrl("/reputation")}>
           Inspect a reputation report <ArrowUpRight size={13} aria-hidden="true" />
@@ -481,6 +486,22 @@ function IntegratorDocs() {
       title="Read claims without outsourcing trust"
       description="The SDK returns the complete live record and its verification states. Your application remains responsible for schema and issuer policy."
     >
+      <section id="accounts" className="docs-section">
+        <h2>Find a DID from a verified account</h2>
+        <p>
+          If your app already knows a GitHub, Telegram, Discord or Bluesky account ID, look up
+          matching DIDs over HTTP. For GitHub, use the numeric user ID with{" "}
+          <code>GET /api/resolve/github/42</code> on usevellum.xyz.
+        </p>
+        <p>
+          Each match includes a reputation score and verification time. Let the user choose which
+          DID to display. Require a fresh proof of control before authorizing a DID action.
+        </p>
+        <ExternalLink href={`${REPOSITORY_URL}/blob/main/docs/social-account-lookup.md`}>
+          Account IDs, response format and examples
+        </ExternalLink>
+      </section>
+
       <section id="install" className="docs-section">
         <h2>1. Install the SDK</h2>
         <p>

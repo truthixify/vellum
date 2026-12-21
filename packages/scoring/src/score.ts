@@ -19,7 +19,11 @@ import {
 import type { Claim, ClaimReadFailure } from "@usevellum/sdk";
 
 import { ckboostQuestKey, scoreCkboostQuestHistory, type CkboostEligibleQuest } from "./ckboost.js";
-import { VELLUM_REPUTATION_POLICY_V7 } from "./policy.js";
+import {
+  VELLUM_REPUTATION_POLICY,
+  VELLUM_REPUTATION_POLICY_V7,
+  VELLUM_REPUTATION_POLICY_V8,
+} from "./policy.js";
 import type {
   AvailableReputationResult,
   ReputationAccount,
@@ -29,10 +33,14 @@ import type {
   ReputationEvidence,
   ReputationExcludedEvidence,
   ReputationPolicyV7,
+  ReputationPolicyV8,
+  ReputationPolicyV9,
   ReputationRecencyBand,
   ReputationResult,
   ScoreReputationInput,
 } from "./types.js";
+
+type ScoringPolicy = ReputationPolicyV7 | ReputationPolicyV8 | ReputationPolicyV9;
 
 type GithubCandidate = {
   claim: Claim;
@@ -148,7 +156,7 @@ function validateSchema(schema: { id: string; hash: string }, name: string): voi
   }
 }
 
-function validatePolicy(policy: ReputationPolicyV7): void {
+function validatePolicy(policy: ScoringPolicy): void {
   if (!policy.version || !Number.isSafeInteger(policy.maximum) || policy.maximum < 0) {
     throw new TypeError("The reputation policy score range is invalid");
   }
@@ -392,7 +400,7 @@ function scoreRecency(ageSeconds: number, bands: readonly ReputationRecencyBand[
   return bands.find((band) => ageSeconds < band.maximumAgeSecondsExclusive)?.points ?? 0;
 }
 
-function emptyCategories(policy: ReputationPolicyV7): AvailableReputationResult["categories"] {
+function emptyCategories(policy: ScoringPolicy): AvailableReputationResult["categories"] {
   return policy.categories.map((category) => ({ ...category, score: 0 }));
 }
 
@@ -437,10 +445,11 @@ function selectAccount<T extends { claim: Claim }>(
 function unavailableResult(
   evaluatedAt: number,
   claim: Claim,
+  policyVersion: string,
 ): Extract<ReputationResult, { status: "unavailable" }> {
   return {
     status: "unavailable",
-    policyVersion: VELLUM_REPUTATION_POLICY_V7.version,
+    policyVersion,
     evaluatedAt,
     error: {
       code: "issuer-state-unavailable",
@@ -498,7 +507,7 @@ function identityScoreCandidate(
   evaluatedAt: number,
   tenureRuleId: string | undefined,
   recencyRuleId: string,
-  policy: ReputationPolicyV7,
+  policy: ScoringPolicy,
 ): IdentityScoreCandidate {
   const accountAge =
     "createdAt" in evidence.account ? evaluatedAt - evidence.account.createdAt : undefined;
@@ -536,7 +545,91 @@ function compareRecency(left: IdentityScoreCandidate, right: IdentityScoreCandid
 }
 
 export function scoreReputation(input: ScoreReputationInput): ReputationResult {
-  const policy = VELLUM_REPUTATION_POLICY_V7;
+  return scoreWithPolicy(input, VELLUM_REPUTATION_POLICY);
+}
+
+export function scoreReputationV7(input: ScoreReputationInput): ReputationResult {
+  return scoreWithPolicy(input, VELLUM_REPUTATION_POLICY_V7);
+}
+
+export function scoreReputationV8(input: ScoreReputationInput): ReputationResult {
+  return scoreWithPolicy(input, VELLUM_REPUTATION_POLICY_V8);
+}
+
+function selectGithubWork(
+  candidates: GithubContributionCandidate[],
+  github: GithubCandidate | undefined,
+  keepHistory: boolean,
+  excluded: ReputationExcludedEvidence[],
+): GithubContributionCandidate[] {
+  const matching: GithubContributionCandidate[] = [];
+  const seenUsers = new Set<number>();
+  for (const candidate of candidates.sort(compareNewest)) {
+    const { claim, payload } = candidate;
+    if (
+      seenUsers.has(payload.user_id) &&
+      (!keepHistory || github?.payload.user_id !== payload.user_id)
+    ) {
+      excluded.push(
+        exclusion(
+          claim,
+          "superseded",
+          "A newer GitHub contribution claim for this account is available.",
+        ),
+      );
+      continue;
+    }
+    seenUsers.add(payload.user_id);
+    if (!github) {
+      excluded.push(
+        exclusion(
+          claim,
+          "identity-missing",
+          "An active GitHub identity claim is required for contribution evidence.",
+        ),
+      );
+    } else if (payload.user_id !== github.payload.user_id) {
+      excluded.push(
+        exclusion(
+          claim,
+          "additional-account",
+          "The contribution claim belongs to a different GitHub account.",
+        ),
+      );
+    } else {
+      matching.push(candidate);
+    }
+  }
+  if (!keepHistory || matching.length < 2) return matching;
+
+  // Authorship takes precedence even when a later snapshot contains only a review.
+  const authored = new Set<string>();
+  for (const { payload } of matching) {
+    for (const artifact of payload.artifacts) {
+      if (artifact.kind === "merged_pull_request") authored.add(artifact.pull_request_id);
+    }
+  }
+  const pullRequests = new Set<string>();
+  const artifactIds = new Set<string>();
+  const selected: GithubContributionCandidate[] = [];
+  for (const { claim, payload } of matching) {
+    const artifacts = payload.artifacts.filter((artifact) => {
+      if (artifact.kind === "pull_request_review" && authored.has(artifact.pull_request_id))
+        return false;
+      if (pullRequests.has(artifact.pull_request_id) || artifactIds.has(artifact.artifact_id))
+        return false;
+      pullRequests.add(artifact.pull_request_id);
+      artifactIds.add(artifact.artifact_id);
+      return true;
+    });
+    if (artifacts.length) selected.push({ claim, payload: { ...payload, artifacts } });
+    else
+      excluded.push(exclusion(claim, "superseded", "Other GitHub claims already cover this work."));
+  }
+  return selected;
+}
+
+function scoreWithPolicy(input: ScoreReputationInput, policy: ScoringPolicy): ReputationResult {
   const evaluatedAt = validateEvaluationTime(input.evaluatedAt);
   validatePolicy(policy);
 
@@ -545,6 +638,9 @@ export function scoreReputation(input: ScoreReputationInput): ReputationResult {
     reason: "invalid-claim",
     message: failure.message,
   }));
+  const keepGithubHistory =
+    "contributionHistory" in policy.github &&
+    policy.github.contributionHistory === "unique-pull-requests";
   const githubCandidates: GithubCandidate[] = [];
   const githubContributionCandidates: GithubContributionCandidate[] = [];
   const discordIdentityCandidates: DiscordIdentityCandidate[] = [];
@@ -607,7 +703,12 @@ export function scoreReputation(input: ScoreReputationInput): ReputationResult {
       );
       continue;
     }
-    if (claim.expiresAt !== undefined && BigInt(evaluatedAt) >= claim.expiresAt) {
+    // A historical merge or review can outlive its snapshot. The signed TTL is still validated below.
+    if (
+      !(keepGithubHistory && kind === "github-contribution") &&
+      claim.expiresAt !== undefined &&
+      BigInt(evaluatedAt) >= claim.expiresAt
+    ) {
       excluded.push(exclusion(claim, "expired", "The claim had expired at the evaluation time."));
       continue;
     }
@@ -704,7 +805,7 @@ export function scoreReputation(input: ScoreReputationInput): ReputationResult {
       continue;
     }
     if (claim.issuerState.status === "unavailable") {
-      return unavailableResult(evaluatedAt, claim);
+      return unavailableResult(evaluatedAt, claim, policy.version);
     }
     if (claim.issuerState.status !== "active") {
       const reason = `issuer-${claim.issuerState.status}` as const;
@@ -769,44 +870,12 @@ export function scoreReputation(input: ScoreReputationInput): ReputationResult {
     excluded,
   );
 
-  githubContributionCandidates.sort(compareNewest);
-  const newestGithubContributionByUser = new Map<number, GithubContributionCandidate>();
-  for (const candidate of githubContributionCandidates) {
-    if (newestGithubContributionByUser.has(candidate.payload.user_id)) {
-      excluded.push(
-        exclusion(
-          candidate.claim,
-          "superseded",
-          "A newer GitHub contribution claim for this account is available.",
-        ),
-      );
-      continue;
-    }
-    newestGithubContributionByUser.set(candidate.payload.user_id, candidate);
-  }
-
-  let githubContribution: GithubContributionCandidate | undefined;
-  for (const candidate of newestGithubContributionByUser.values()) {
-    if (!github) {
-      excluded.push(
-        exclusion(
-          candidate.claim,
-          "identity-missing",
-          "An active GitHub identity claim is required for contribution evidence.",
-        ),
-      );
-    } else if (candidate.payload.user_id === github.payload.user_id) {
-      githubContribution = candidate;
-    } else {
-      excluded.push(
-        exclusion(
-          candidate.claim,
-          "additional-account",
-          "The contribution claim belongs to a different GitHub account.",
-        ),
-      );
-    }
-  }
+  const githubWork = selectGithubWork(
+    githubContributionCandidates,
+    github,
+    keepGithubHistory,
+    excluded,
+  );
 
   discordCommunityCandidates.sort(compareNewest);
   const newestCommunityByUser = new Map<string, DiscordCommunityCandidate>();
@@ -890,9 +959,8 @@ export function scoreReputation(input: ScoreReputationInput): ReputationResult {
   const evidence: MutableEvidence[] = [];
   const identityScores: IdentityScoreCandidate[] = [];
 
-  let githubEvidence: MutableIdentityEvidence | undefined;
   if (github) {
-    githubEvidence = {
+    const githubEvidence: MutableIdentityEvidence = {
       claim: claimReference(github.claim),
       issuerDid: github.claim.issuerDid,
       schemaId: policy.github.identitySchema.id,
@@ -911,58 +979,59 @@ export function scoreReputation(input: ScoreReputationInput): ReputationResult {
         policy,
       ),
     );
-  }
 
-  if (github && githubEvidence && githubContribution) {
-    const aggregateContributions = new Map<string, ReputationContribution>();
-    const scoredArtifacts = githubContribution.payload.artifacts.map((artifact) => {
-      const rule = policy.github.artifactRules.find(
-        (candidate) =>
-          candidate.kind === artifact.kind && candidate.classification === artifact.classification,
-      )!;
-      const artifactContributions: ReputationContribution[] = [];
-      for (const entry of [
-        {
-          category: "technical" as const,
-          requested: rule.technicalPoints,
-          ruleId: "technicalRuleId" in rule ? rule.technicalRuleId : undefined,
+    for (const githubContribution of githubWork) {
+      const aggregateContributions = new Map<string, ReputationContribution>();
+      const scoredArtifacts = githubContribution.payload.artifacts.map((artifact) => {
+        const rule = policy.github.artifactRules.find(
+          (candidate) =>
+            candidate.kind === artifact.kind &&
+            candidate.classification === artifact.classification,
+        )!;
+        const artifactContributions: ReputationContribution[] = [];
+        for (const entry of [
+          {
+            category: "technical" as const,
+            requested: rule.technicalPoints,
+            ruleId: "technicalRuleId" in rule ? rule.technicalRuleId : undefined,
+          },
+          {
+            category: "contribution" as const,
+            requested: rule.contributionPoints,
+            ruleId: rule.contributionRuleId,
+          },
+        ]) {
+          if (!entry.ruleId || entry.requested === 0) continue;
+          const category = categories.find((candidate) => candidate.id === entry.category)!;
+          const points = Math.min(entry.requested, category.maximum - category.score);
+          if (points === 0) continue;
+          category.score += points;
+          const contribution = { category: entry.category, points, ruleId: entry.ruleId };
+          artifactContributions.push(contribution);
+          const key = `${entry.category}:${entry.ruleId}`;
+          const aggregate = aggregateContributions.get(key);
+          if (aggregate) aggregate.points += points;
+          else aggregateContributions.set(key, { ...contribution });
+        }
+        return { ...artifact, contributions: artifactContributions };
+      });
+      evidence.push({
+        claim: claimReference(githubContribution.claim),
+        supportingClaims: [claimReference(github.claim)],
+        issuerDid: githubContribution.claim.issuerDid,
+        schemaId: policy.github.contributionSchema.id,
+        schemaHash: githubContribution.claim.schemaHash,
+        issuedAt: Number(githubContribution.claim.issuedAt),
+        account: accountFromGithub(github.payload),
+        githubContributions: {
+          registryVersion: githubContribution.payload.repository_registry,
+          windowStartedAt: githubContribution.payload.window_started_at,
+          eligibleArtifactCount: githubContribution.payload.eligible_artifact_count,
+          artifacts: scoredArtifacts,
         },
-        {
-          category: "contribution" as const,
-          requested: rule.contributionPoints,
-          ruleId: rule.contributionRuleId,
-        },
-      ]) {
-        if (!entry.ruleId || entry.requested === 0) continue;
-        const category = categories.find((candidate) => candidate.id === entry.category)!;
-        const points = Math.min(entry.requested, category.maximum - category.score);
-        if (points === 0) continue;
-        category.score += points;
-        const contribution = { category: entry.category, points, ruleId: entry.ruleId };
-        artifactContributions.push(contribution);
-        const key = `${entry.category}:${entry.ruleId}`;
-        const aggregate = aggregateContributions.get(key);
-        if (aggregate) aggregate.points += points;
-        else aggregateContributions.set(key, { ...contribution });
-      }
-      return { ...artifact, contributions: artifactContributions };
-    });
-    evidence.push({
-      claim: claimReference(githubContribution.claim),
-      supportingClaims: [claimReference(github.claim)],
-      issuerDid: githubContribution.claim.issuerDid,
-      schemaId: policy.github.contributionSchema.id,
-      schemaHash: githubContribution.claim.schemaHash,
-      issuedAt: Number(githubContribution.claim.issuedAt),
-      account: accountFromGithub(github.payload),
-      githubContributions: {
-        registryVersion: githubContribution.payload.repository_registry,
-        windowStartedAt: githubContribution.payload.window_started_at,
-        eligibleArtifactCount: githubContribution.payload.eligible_artifact_count,
-        artifacts: scoredArtifacts,
-      },
-      contributions: [...aggregateContributions.values()],
-    });
+        contributions: [...aggregateContributions.values()],
+      });
+    }
   }
 
   let discordEvidence: MutableIdentityEvidence | undefined;

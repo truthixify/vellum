@@ -15,17 +15,26 @@ import {
   CKBOOST_QUEST_REGISTRY,
   CKBOOST_QUEST_REGISTRY_V1,
   CKBOOST_QUEST_REGISTRY_V2,
+  CKBOOST_QUEST_REGISTRY_V3,
   CKBOOST_VERIFIED_PARTNER,
   scoreCkboostQuestHistory,
   type CkboostEligibleQuest,
 } from "./ckboost";
-import { VELLUM_REPUTATION_POLICY_V6, VELLUM_REPUTATION_POLICY_V7 } from "./policy";
-import { scoreReputation } from "./score";
+import {
+  VELLUM_REPUTATION_POLICY_V6,
+  VELLUM_REPUTATION_POLICY_V7,
+  VELLUM_REPUTATION_POLICY_V8,
+  VELLUM_REPUTATION_POLICY_V9,
+} from "./policy";
+import { parseReputationApiBody } from "./public-api";
+import { scoreReputation, scoreReputationV7, scoreReputationV8 } from "./score";
 
 const DAY = 86_400;
 const EVALUATED_AT = 2_000_000_000;
-const TRUSTED_ISSUER = VELLUM_REPUTATION_POLICY_V7.github.issuerDids[0];
-const CKBOOST_ISSUER = VELLUM_REPUTATION_POLICY_V7.ckboost.issuerDids[0];
+const TRUSTED_ISSUER = VELLUM_REPUTATION_POLICY_V8.github.issuerDids[0];
+const CKBOOST_ISSUER = VELLUM_REPUTATION_POLICY_V8.ckboost.issuerDids[0];
+const FIBER_PRODUCT_CAMPAIGN_ID =
+  "0x279c0e333974713deec12ddb210bb787ae07ae54b884cbc141d26fe9f03ca450";
 
 type ClaimOptions = {
   id?: number;
@@ -75,6 +84,7 @@ type BlueskyClaimOptions = Omit<ClaimOptions, "accountCreatedAt" | "login" | "us
 
 type GithubContributionClaimOptions = Omit<ClaimOptions, "accountCreatedAt"> & {
   artifacts?: Array<{
+    pullRequestId?: string;
     classification?: "ecosystem" | "technical";
     kind?: "merged_pull_request" | "pull_request_review";
     mergedAt?: number;
@@ -143,7 +153,7 @@ function githubContributionClaim(options: GithubContributionClaimOptions = {}): 
       const mergedAt = artifact.mergedAt ?? issuedAt - (index + 1) * DAY;
       const occurredAt =
         artifact.occurredAt ?? (kind === "merged_pull_request" ? mergedAt : mergedAt - 1);
-      const pullRequestId = `PR_fixture_${id}_${index}`;
+      const pullRequestId = artifact.pullRequestId ?? `PR_fixture_${id}_${index}`;
       return {
         artifact_id: kind === "merged_pull_request" ? pullRequestId : `PRR_fixture_${id}_${index}`,
         changed_files: 3,
@@ -423,7 +433,7 @@ function categoryScore(
   return result.categories.find((entry) => entry.id === category)!.score;
 }
 
-describe("vellum.reputation.v7", () => {
+describe("vellum.reputation.v9", () => {
   test("scores GitHub evidence only for tenure and recency", () => {
     const result = scoreReputation({
       claims: readResult([githubClaim()]),
@@ -432,7 +442,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v9",
       evaluatedAt: EVALUATED_AT,
       overall: { score: 200, maximum: 1_000 },
       categories: [
@@ -476,7 +486,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v9",
       overall: { score: 355 },
       categories: [
         { id: "technical", score: 75 },
@@ -583,9 +593,191 @@ describe("vellum.reputation.v7", () => {
     });
   });
 
-  test("treats GitHub contribution evidence as inactive at its expiry boundary", () => {
+  test("preserves completed work across the 30-day boundary without renewing identity recency", () => {
     const issuedAt = EVALUATED_AT - 30 * DAY;
+    const identity = githubClaim({ issuedAt });
+    const work = githubContributionClaim({ issuedAt });
+    const claims = readResult([identity, work]);
+    const before = scoreReputation({ claims, evaluatedAt: EVALUATED_AT - 1 });
+    const at = scoreReputation({ claims, evaluatedAt: EVALUATED_AT });
+    expect(categoryScore(before, "recency")).toBe(100);
+    expect(categoryScore(at, "recency")).toBe(75);
+    for (const result of [
+      before,
+      at,
+      scoreReputation({ claims, evaluatedAt: EVALUATED_AT + 400 * DAY }),
+    ]) {
+      expect(categoryScore(result, "technical")).toBe(60);
+      expect(categoryScore(result, "contribution")).toBe(30);
+    }
+    expect(work.expiresAt).toBe(BigInt(EVALUATED_AT));
+    expect(
+      categoryScore(scoreReputationV7({ claims, evaluatedAt: EVALUATED_AT }), "technical"),
+    ).toBe(0);
+    expect(
+      categoryScore(
+        scoreReputation({ claims: readResult([identity]), evaluatedAt: EVALUATED_AT }),
+        "technical",
+      ),
+    ).toBe(0);
+  });
+
+  test("keeps older distinct work across collection windows, with the original claim references", () => {
+    const identity = githubClaim({ id: 6, userId: 15 });
+    const older = githubContributionClaim({
+      id: 20,
+      userId: 15,
+      issuedAt: EVALUATED_AT - 400 * DAY,
+      artifacts: [{ kind: "pull_request_review", pullRequestId: "PR_older" }],
+    });
+    const newer = githubContributionClaim({ id: 21, userId: 15 });
+    const all = [identity, older, newer];
+    const result = scoreReputation({ claims: readResult(all), evaluatedAt: EVALUATED_AT });
+    expect(result).toEqual(
+      scoreReputation({ claims: readResult([...all].reverse()), evaluatedAt: EVALUATED_AT }),
+    );
+    expect(categoryScore(result, "technical")).toBe(75);
+    expect(categoryScore(result, "contribution")).toBe(40);
+    if (result.status !== "available") throw new Error("Expected a score");
+    expect(result.evidence.map((e) => e.claim.claimId)).toEqual([
+      identity.claimId,
+      newer.claimId,
+      older.claimId,
+    ]);
+    const legacy = scoreReputationV8({ claims: readResult(all), evaluatedAt: EVALUATED_AT });
+    expect(categoryScore(legacy, "technical")).toBe(60);
+    const subject = TRUSTED_ISSUER;
+    const body = { ok: true, version: "1", network: "ckb_testnet", subject, ...result };
+    expect(parseReputationApiBody(body, subject).kind).toBe("result");
+    expect(parseReputationApiBody({ ...body, ...legacy }, subject).kind).toBe("result");
+    expect(() =>
+      parseReputationApiBody({ ...body, policyVersion: legacy.policyVersion }, subject),
+    ).toThrow();
+    expect(() =>
+      parseReputationApiBody({ ...body, evidence: [...body.evidence].reverse() }, subject),
+    ).toThrow();
+    const repeated = structuredClone(body);
+    repeated.evidence[2].githubContributions!.artifacts[0].pull_request_id =
+      repeated.evidence[1].githubContributions!.artifacts[0].pull_request_id;
+    expect(() => parseReputationApiBody(repeated, subject)).toThrow();
+  });
+
+  test("keeps only unique work on partial overlap and prioritizes authorship over a later review", () => {
+    const older = githubContributionClaim({
+      id: 30,
+      issuedAt: EVALUATED_AT - 45 * DAY,
+      artifacts: [
+        { pullRequestId: "PR_shared" },
+        { pullRequestId: "PR_authored" },
+        { pullRequestId: "PR_first", kind: "pull_request_review" },
+      ],
+    });
+    const newer = githubContributionClaim({
+      id: 31,
+      artifacts: [
+        { pullRequestId: "PR_shared" },
+        { pullRequestId: "PR_authored", kind: "pull_request_review" },
+        { pullRequestId: "PR_last", classification: "ecosystem" },
+      ],
+    });
     const result = scoreReputation({
+      claims: readResult([older, githubClaim(), newer]),
+      evaluatedAt: EVALUATED_AT,
+    });
+    if (result.status !== "available") throw new Error("Expected a score");
+    expect(
+      result.evidence
+        .slice(1)
+        .map((e) => e.githubContributions?.artifacts.map((a) => a.pull_request_id)),
+    ).toEqual([
+      ["PR_shared", "PR_last"],
+      ["PR_authored", "PR_first"],
+    ]);
+    expect(categoryScore(result, "technical")).toBe(135);
+    expect(categoryScore(result, "contribution")).toBe(100);
+  });
+
+  test("enforces shared category caps across retained snapshots in both scorer and API", () => {
+    const work = [20, 21, 22].map((id) =>
+      githubContributionClaim({
+        id,
+        issuedAt: EVALUATED_AT - (23 - id) * 31 * DAY,
+        artifacts: Array.from({ length: 4 }, () => ({})),
+      }),
+    );
+    const result = scoreReputation({
+      claims: readResult([githubClaim(), ...work]),
+      evaluatedAt: EVALUATED_AT,
+    });
+    if (result.status !== "available") throw new Error("Expected a score");
+    expect(categoryScore(result, "technical")).toBe(300);
+    expect(categoryScore(result, "contribution")).toBe(300);
+    expect(result.evidence.slice(1).map((e) => e.contributions.map((c) => c.points))).toEqual([
+      [240, 120],
+      [60, 120],
+      [60],
+    ]);
+    const body = {
+      ok: true,
+      version: "1",
+      network: "ckb_testnet",
+      subject: TRUSTED_ISSUER,
+      ...result,
+    };
+    expect(parseReputationApiBody(body, TRUSTED_ISSUER).kind).toBe("result");
+    const tampered = structuredClone(body);
+    tampered.evidence[2].githubContributions!.artifacts[1].contributions = [
+      { category: "technical", points: 60, ruleId: "github-merged-technical-pr.v5" },
+    ];
+    expect(() => parseReputationApiBody(tampered, TRUSTED_ISSUER)).toThrow();
+  });
+
+  test("rejects stale work with invalid issuer, identity, timestamps, payload or lifetime", () => {
+    const issuedAt = EVALUATED_AT - 60 * DAY;
+    for (const patch of [
+      { issuerDid: "did:ckb:omdrzidnxy3lrdrwc6bo4sll6zljhuar" },
+      { issuerState: { status: "deactivated" } as ClaimIssuerState },
+      { userId: 99 },
+      { verifiedAt: issuedAt + 1 },
+      { payload: {} },
+      { expiresAt: issuedAt + 29 * DAY },
+      { issuedAt: EVALUATED_AT + DAY },
+    ]) {
+      const result = scoreReputation({
+        claims: readResult([githubClaim(), githubContributionClaim({ issuedAt, ...patch })]),
+        evaluatedAt: EVALUATED_AT,
+      });
+      expect(categoryScore(result, "technical")).toBe(0);
+      expect(categoryScore(result, "contribution")).toBe(0);
+    }
+    const work = githubContributionClaim({ issuedAt });
+    for (const claims of [
+      [githubClaim(), { ...work, expiresAt: undefined }],
+      [githubClaim({ expiresAt: EVALUATED_AT }), work],
+      [work],
+    ]) {
+      expect(
+        categoryScore(
+          scoreReputation({ claims: readResult(claims), evaluatedAt: EVALUATED_AT }),
+          "technical",
+        ),
+      ).toBe(0);
+    }
+    const unavailable = githubContributionClaim({
+      issuedAt,
+      issuerState: { status: "unavailable", reason: "offline" },
+    });
+    expect(
+      scoreReputation({
+        claims: readResult([githubClaim(), unavailable]),
+        evaluatedAt: EVALUATED_AT,
+      }).status,
+    ).toBe("unavailable");
+  });
+
+  test("keeps the v8 GitHub expiry boundary reproducible", () => {
+    const issuedAt = EVALUATED_AT - 30 * DAY;
+    const result = scoreReputationV8({
       claims: readResult([
         githubClaim({ userId: 8 }),
         githubContributionClaim({ userId: 8, issuedAt }),
@@ -600,7 +792,10 @@ describe("vellum.reputation.v7", () => {
   });
 
   test("caps GitHub artifact scores and supersedes overlapping contribution claims", () => {
-    const artifacts = Array.from({ length: 8 }, () => ({ classification: "technical" as const }));
+    const artifacts = Array.from({ length: 8 }, (_, i) => ({
+      pullRequestId: "PR_shared_" + i,
+      classification: "technical" as const,
+    }));
     const identity = githubClaim({ userId: 10 });
     const older = githubContributionClaim({ id: 20, userId: 10, artifacts });
     const newer = githubContributionClaim({
@@ -699,7 +894,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v9",
       overall: { score: 360, maximum: 1_000 },
       categories: [
         { id: "technical", score: 0, maximum: 300 },
@@ -773,7 +968,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v9",
       overall: { score: 100, maximum: 1_000 },
       categories: [
         { id: "technical", score: 0 },
@@ -827,7 +1022,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v9",
       overall: { score: 100, maximum: 1_000 },
       categories: [
         { id: "technical", score: 0 },
@@ -924,7 +1119,7 @@ describe("vellum.reputation.v7", () => {
     }
   });
 
-  test("admits the Vellum Test Campaign only through registry v2 and policy v7", () => {
+  test("reproduces the Vellum Test Campaign score under registry v2 and policy v7", () => {
     const campaignTypeId = "0x3aee953b010d5861b521017839e9f137047756b81bbc1ac78d13d5c6e9f5c9ad";
     expect(
       CKBOOST_QUEST_REGISTRY_V1.quests.find(
@@ -942,7 +1137,6 @@ describe("vellum.reputation.v7", () => {
       classification: "contribution",
     });
     if (!quest) throw new Error("Expected the Vellum Test Campaign quest in registry v2");
-    expect(CKBOOST_QUEST_REGISTRY).toBe(CKBOOST_QUEST_REGISTRY_V2);
     expect(VELLUM_REPUTATION_POLICY_V6.ckboost.registryVersion).toBe(
       CKBOOST_QUEST_REGISTRY_V1.version,
     );
@@ -950,7 +1144,7 @@ describe("vellum.reputation.v7", () => {
       CKBOOST_QUEST_REGISTRY_V2.version,
     );
 
-    const result = scoreReputation({
+    const result = scoreReputationV7({
       claims: readResult([ckboostClaim({ id: 107, quest })]),
       evaluatedAt: EVALUATED_AT,
     });
@@ -980,6 +1174,85 @@ describe("vellum.reputation.v7", () => {
         },
       ],
     });
+  });
+
+  test("preserves Fiber Product Hackathon eligibility from v8 while retaining v7", () => {
+    const quests = CKBOOST_QUEST_REGISTRY.quests.filter(
+      (quest) => quest.campaignTypeId === FIBER_PRODUCT_CAMPAIGN_ID,
+    );
+    expect(CKBOOST_QUEST_REGISTRY).toBe(CKBOOST_QUEST_REGISTRY_V3);
+    expect(
+      quests.map(({ questId, questTitle, classification }) => [
+        questId,
+        questTitle,
+        classification,
+      ]),
+    ).toEqual([
+      [1, "Registration", "participation"],
+      [2, "Share your project details", "contribution"],
+      [3, "Project submission", "delivery"],
+    ]);
+    const claims = quests.map((quest) =>
+      ckboostClaim({
+        id: quest.questId,
+        quest,
+        issuedAt: 1_797_000_000,
+        completedAt: 1_796_999_900,
+      }),
+    );
+    const input = { claims: readResult(claims), evaluatedAt: EVALUATED_AT };
+    const previous = scoreReputationV7(input);
+    expect(previous).toMatchObject({
+      policyVersion: "vellum.reputation.v7",
+      overall: { score: 0 },
+      excludedEvidence: quests.map(() => ({ reason: "ineligible-quest" })),
+    });
+
+    const current = scoreReputation(input);
+    expect(scoreReputationV8(input)).toEqual({ ...current, policyVersion: "vellum.reputation.v8" });
+    expect(current).toMatchObject({
+      policyVersion: "vellum.reputation.v9",
+      overall: { score: 40 },
+      excludedEvidence: [],
+    });
+    if (current.status !== "available") throw new Error("Expected an available score");
+    expect(current.evidence.map((item) => item.contributions.map(({ points }) => points))).toEqual([
+      [],
+      [20],
+      [20],
+    ]);
+    expect(categoryScore(current, "contribution")).toBe(40);
+    expect(categoryScore(current, "community")).toBe(0);
+    const subject = "did:ckb:omdrzidnxy3lrdrwc6bo4sll6zljhuar";
+    const body = { ok: true, version: "1", network: "ckb_testnet", subject, ...current };
+    expect(parseReputationApiBody(body, subject)).toMatchObject({ kind: "result", value: current });
+    expect(() =>
+      parseReputationApiBody({ ...body, policyVersion: previous.policyVersion }, subject),
+    ).toThrow();
+  });
+
+  test("excludes duplicate, unknown and untrusted Fiber Product Hackathon completions", () => {
+    const quest = CKBOOST_QUEST_REGISTRY.quests.find(
+      (entry) => entry.campaignTypeId === FIBER_PRODUCT_CAMPAIGN_ID && entry.questId === 2,
+    );
+    if (!quest) throw new Error("Expected the project details quest");
+    const result = scoreReputation({
+      claims: readResult([
+        ckboostClaim({ id: 1, quest }),
+        ckboostClaim({ id: 2, quest }),
+        ckboostClaim({ id: 3, quest: { ...quest, questId: 4 } }),
+        ckboostClaim({ id: 4, quest, issuerDid: TRUSTED_ISSUER }),
+      ]),
+      evaluatedAt: EVALUATED_AT,
+    });
+    expect(categoryScore(result, "contribution")).toBe(20);
+    if (result.status !== "available") throw new Error("Expected an available score");
+    expect(result.evidence).toHaveLength(1);
+    expect(result.excludedEvidence.map(({ reason }) => reason).sort()).toEqual([
+      "duplicate-completion",
+      "ineligible-quest",
+      "untrusted-issuer",
+    ]);
   });
 
   test("derives CKBoost depth and breadth boundaries from registered claim evidence", () => {
@@ -1103,7 +1376,7 @@ describe("vellum.reputation.v7", () => {
 
     expect(result).toMatchObject({
       status: "available",
-      policyVersion: "vellum.reputation.v7",
+      policyVersion: "vellum.reputation.v9",
       overall: { score: 40 },
       categories: [
         { id: "technical", score: 0 },
@@ -1116,14 +1389,14 @@ describe("vellum.reputation.v7", () => {
     if (result.status !== "available") throw new Error("Expected an available score");
     expect(result.evidence).toHaveLength(2);
     expect(result.evidence.map((item) => item.contributions)).toEqual([
-      [{ category: "contribution", points: 20, ruleId: "ckboost-completion-history.v7" }],
-      [{ category: "contribution", points: 20, ruleId: "ckboost-completion-history.v7" }],
+      [{ category: "contribution", points: 20, ruleId: "ckboost-completion-history.v8" }],
+      [{ category: "contribution", points: 20, ruleId: "ckboost-completion-history.v8" }],
     ]);
     expect(result.evidence[0]).toMatchObject({
       issuerDid: CKBOOST_ISSUER,
       schemaId: "ckboost.quest.v1",
       ckboostQuest: {
-        registryVersion: "ckboost.eligible-quests.v2",
+        registryVersion: "ckboost.eligible-quests.v3",
         campaignTypeId: historicalQuest.campaignTypeId,
         questId: historicalQuest.questId,
         classification: "contribution",
@@ -1200,7 +1473,7 @@ describe("vellum.reputation.v7", () => {
     ).toBe(290);
     expect(
       result.evidence.find((item) => item.schemaId === "ckboost.quest.v1")?.contributions,
-    ).toEqual([{ category: "contribution", points: 10, ruleId: "ckboost-completion-history.v7" }]);
+    ).toEqual([{ category: "contribution", points: 10, ruleId: "ckboost-completion-history.v8" }]);
   });
 
   test("keeps participation visible and rejects untrusted, duplicate, and ineligible quests", () => {
@@ -1504,16 +1777,21 @@ describe("vellum.reputation.v7", () => {
   });
 
   test("returns unavailable when a trusted candidate issuer cannot be resolved", () => {
-    const result = scoreReputation({
+    const input = {
       claims: readResult([
         githubClaim({ issuerState: { status: "unavailable", reason: "indexer timeout" } }),
       ]),
       evaluatedAt: EVALUATED_AT,
-    });
+    };
 
-    expect(result).toMatchObject({
+    expect(scoreReputationV7(input)).toMatchObject({
       status: "unavailable",
       policyVersion: "vellum.reputation.v7",
+      error: { code: "issuer-state-unavailable" },
+    });
+    expect(scoreReputation(input)).toMatchObject({
+      status: "unavailable",
+      policyVersion: "vellum.reputation.v9",
       evaluatedAt: EVALUATED_AT,
       error: { code: "issuer-state-unavailable" },
     });
@@ -1557,6 +1835,11 @@ describe("vellum.reputation.v7", () => {
     );
     expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V6)).toBe(true);
     expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V7)).toBe(true);
+    expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V9)).toBe(true);
+    expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V9.github)).toBe(true);
+    expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V8)).toBe(true);
+    expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V8.ckboost)).toBe(true);
+    expect(Object.isFrozen(CKBOOST_QUEST_REGISTRY_V2.quests)).toBe(true);
     expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V7.categories)).toBe(true);
     expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V7.github)).toBe(true);
     expect(Object.isFrozen(VELLUM_REPUTATION_POLICY_V7.github.artifactRules)).toBe(true);

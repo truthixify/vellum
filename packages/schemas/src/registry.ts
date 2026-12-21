@@ -42,6 +42,12 @@ import {
   rivetRepositoryBackupClaimSchemaManifest,
 } from "./rivet/repository-backup.v1.js";
 import {
+  KWEELA_LEVEL_ACHIEVED_CLAIM_SCHEMA_HASH,
+  KWEELA_LEVEL_ACHIEVED_CLAIM_SCHEMA_ID,
+  kweelaLevelAchievedClaimSchemaManifest,
+  parseKweelaLevelAchievedClaimPayload,
+} from "./kweela/level-achieved.v1.js";
+import {
   BLUESKY_CLAIM_SCHEMA_HASH,
   BLUESKY_CLAIM_SCHEMA_ID,
   blueskyClaimSchemaManifest,
@@ -140,6 +146,21 @@ export const rivetRepositoryBackupSchema = {
     anchor_version: 2,
     commit_count: 248,
     backed_up_at: VERIFIED_AT,
+  },
+} as const;
+
+export const kweelaLevelAchievedSchema = {
+  id: KWEELA_LEVEL_ACHIEVED_CLAIM_SCHEMA_ID,
+  hash: KWEELA_LEVEL_ACHIEVED_CLAIM_SCHEMA_HASH,
+  manifest: kweelaLevelAchievedClaimSchemaManifest,
+  parse: parseKweelaLevelAchievedClaimPayload,
+  specification: "docs/schemas/kweela.level-achieved.v1.md",
+  manifestFile: "docs/schemas/manifests/kweela.level-achieved.v1.json",
+  example: {
+    account_id: "123e4567-e89b-12d3-a456-426614174000",
+    profile_slug: "legacy",
+    level: 5,
+    level_policy_version: "kweela.levels.v1",
   },
 } as const;
 
@@ -290,6 +311,7 @@ export const vellumSchemaRegistry = {
   [crowdcellCampaignFundedSchema.id]: crowdcellCampaignFundedSchema,
   [klaveroqMilestoneSettlementSchema.id]: klaveroqMilestoneSettlementSchema,
   [rivetRepositoryBackupSchema.id]: rivetRepositoryBackupSchema,
+  [kweelaLevelAchievedSchema.id]: kweelaLevelAchievedSchema,
   [githubIdentitySchema.id]: githubIdentitySchema,
   [githubContributionSchema.id]: githubContributionSchema,
   [discordIdentitySchema.id]: discordIdentitySchema,
