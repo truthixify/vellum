@@ -28,7 +28,7 @@ describe("Vellum landing page", () => {
     expect(html).toContain("vellum.reputation.v9");
     expect(html).toContain("https://github.com/truthixify/vellum/tree/main/docs/schemas");
     expect(html).toContain(
-      "https://github.com/truthixify/vellum/tree/main/packages/sdk#read-claims",
+      "https://github.com/truthixify/vellum/tree/main/packages/sdk/ts#read-claims",
     );
     expect(html).toContain("https://github.com/users/truthixify/projects/2");
     expect(html).toContain("https://github.com/truthixify/vellum/issues/new");

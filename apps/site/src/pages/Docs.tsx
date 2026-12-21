@@ -15,13 +15,13 @@ import {
 } from "./docs-examples";
 
 const REPOSITORY_URL = "https://github.com/truthixify/vellum";
-const SDK_URL = `${REPOSITORY_URL}/tree/main/packages/sdk`;
+const SDK_URL = `${REPOSITORY_URL}/tree/main/packages/sdk/ts`;
 const SDK_WRITE_URL = `${SDK_URL}#write-claims`;
-const SDK_EXAMPLE_URL = `${REPOSITORY_URL}/blob/main/packages/sdk/examples/api.ts`;
+const SDK_EXAMPLE_URL = `${REPOSITORY_URL}/blob/main/packages/sdk/ts/examples/api.ts`;
 const SCHEMAS_URL = `${REPOSITORY_URL}/tree/main/docs/schemas`;
 const CLAIM_CELL_URL = `${REPOSITORY_URL}/blob/main/docs/claim-cell.md`;
 const GOVERNANCE_GUIDE_URL = `${REPOSITORY_URL}/blob/main/docs/governance-gating.md`;
-const GOVERNANCE_EXAMPLES_URL = `${REPOSITORY_URL}/tree/main/packages/sdk/examples/governance`;
+const GOVERNANCE_EXAMPLES_URL = `${REPOSITORY_URL}/tree/main/packages/sdk/ts/examples/governance`;
 const RENDERER_URL = `${REPOSITORY_URL}/blob/main/apps/site/src/components/ClaimRenderer.tsx`;
 const DID_PACKAGE_URL = "https://github.com/ckb-devrel/ccc/tree/master/packages/did-ckb";
 

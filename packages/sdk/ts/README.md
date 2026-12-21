@@ -31,7 +31,7 @@ Both use `hashType: "type"` and `depType: "code"`. The complete, machine-readabl
 There is no Vellum Claim Type or DID Lock deployment on CKB Mainnet.
 
 A complete configuration object is available in
-[`examples/api.ts`](https://github.com/truthixify/vellum/blob/main/packages/sdk/examples/api.ts).
+[`examples/api.ts`](https://github.com/truthixify/vellum/blob/main/packages/sdk/ts/examples/api.ts).
 
 ## Encode and decode
 
@@ -205,9 +205,9 @@ Run the offline unit suite, strict TypeScript checks, package build, executable 
 inspection with:
 
 ```bash
-bun run --cwd packages/sdk test
-bun run --cwd packages/sdk typecheck
-bun run --cwd packages/sdk verify:package
+bun run --cwd packages/sdk/ts test
+bun run --cwd packages/sdk/ts typecheck
+bun run --cwd packages/sdk/ts verify:package
 ```
 
 `verify:package` starts from a clean build, type-checks and runs the example, inspects the
@@ -219,14 +219,14 @@ validates both governance-gating examples against a live GitHub claim, and prepa
 single-claim and atomic batch transactions without broadcasting:
 
 ```bash
-bun run --cwd packages/sdk test:testnet
+bun run --cwd packages/sdk/ts test:testnet
 ```
 
 Run the same client-side and server-side gate examples directly with:
 
 ```bash
-bun run --cwd packages/sdk example:governance:client
-bun run --cwd packages/sdk example:governance:server
+bun run --cwd packages/sdk/ts example:governance:client
+bun run --cwd packages/sdk/ts example:governance:server
 ```
 
 These checks use public RPC and indexer state, so they remain separate from the deterministic CI

@@ -99,7 +99,7 @@ independently verifiable, and not tied to the application currently displaying i
     ├── claim-cell-script/          Rust Claim Type, DID Lock, and local VM tests
     ├── schemas/                    canonical claim manifests, hashes, and payload parsers
     ├── scoring/                    deterministic scoring policies and evidence selection
-    ├── sdk/                        typed Claim Cell codecs and APIs
+    ├── sdk/ts/                     TypeScript Claim Cell codecs and APIs
     └── ui/                         shared design tokens and React components
 ```
 

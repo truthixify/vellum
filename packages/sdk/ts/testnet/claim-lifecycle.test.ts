@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ccc } from "@ckb-ccc/core";
 
-import deployment from "../../../deployments/testnet.json";
+import deployment from "../../../../deployments/testnet.json";
 import { ClaimData, readClaims } from "../src";
 
 const CLAIM_ID_DOMAIN = "0x56454c4c554d5f434c41494d5f563100" satisfies ccc.Hex;

@@ -77,7 +77,7 @@ jobs:
         run: bun run build
 
       - name: Verify SDK package
-        run: bun run --cwd packages/sdk verify:package
+        run: bun run --cwd packages/sdk/ts verify:package
 
   rust-contracts:
     name: Claim Cell contracts

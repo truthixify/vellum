@@ -85,19 +85,19 @@ describe("documentation site", () => {
 
   test("keeps displayed SDK snippets identical to the executable package example", async () => {
     const example = await Bun.file(
-      `${import.meta.dir}/../../../../packages/sdk/examples/api.ts`,
+      `${import.meta.dir}/../../../../packages/sdk/ts/examples/api.ts`,
     ).text();
     const clientGate = await Bun.file(
-      `${import.meta.dir}/../../../../packages/sdk/examples/governance/client.ts`,
+      `${import.meta.dir}/../../../../packages/sdk/ts/examples/governance/client.ts`,
     ).text();
     const gatePolicy = await Bun.file(
-      `${import.meta.dir}/../../../../packages/sdk/examples/governance/config.ts`,
+      `${import.meta.dir}/../../../../packages/sdk/ts/examples/governance/config.ts`,
     ).text();
     const gateDecision = await Bun.file(
-      `${import.meta.dir}/../../../../packages/sdk/examples/governance/decision.ts`,
+      `${import.meta.dir}/../../../../packages/sdk/ts/examples/governance/decision.ts`,
     ).text();
     const serverGate = await Bun.file(
-      `${import.meta.dir}/../../../../packages/sdk/examples/governance/server.ts`,
+      `${import.meta.dir}/../../../../packages/sdk/ts/examples/governance/server.ts`,
     ).text();
 
     expect(withoutWhitespace(example)).toContain(withoutWhitespace(READ_CLAIMS_EXAMPLE));
