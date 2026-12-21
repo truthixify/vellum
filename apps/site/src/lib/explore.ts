@@ -19,6 +19,7 @@ export const SOURCES = {
   kweela: "Kweela",
   crowdcell: "CrowdCell",
   klaveroq: "Klaveroq",
+  rivet: "Rivet",
   other: "Other",
 } as const;
 
@@ -29,6 +30,7 @@ export const SCHEMA_SOURCE: Record<VellumSchemaId, Source> = {
   "crowdcell.campaign-funded.v1": "crowdcell",
   "kweela.level-achieved.v1": "kweela",
   "klaveroq.milestone-settlement.v1": "klaveroq",
+  "rivet.repository-backup.v1": "rivet",
   "vellum.social.github.v1": "github",
   "vellum.contribution.github.v1": "github",
   "vellum.social.telegram.v1": "telegram",

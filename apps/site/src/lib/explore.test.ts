@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { ccc } from "@ckb-ccc/core";
 import { didToArgs } from "@ckb-ccc/did-ckb";
 import { ClaimData } from "@usevellum/sdk";
-import { GITHUB_CLAIM_SCHEMA_HASH } from "@vellum/schemas";
+import { GITHUB_CLAIM_SCHEMA_HASH, rivetRepositoryBackupSchema } from "@vellum/schemas";
 import { VELLUM_REPUTATION_POLICY } from "@vellum/scoring";
 import { createExploreHandler, readExplore } from "../../server/explore";
 import { siteClaimScripts } from "./claim-scripts";
@@ -97,6 +97,27 @@ describe("Explore activity", () => {
     const json = JSON.stringify(data);
     for (const value of [subject, "did:ckb:", "builder", "0x", "user_id"])
       expect(json).not.toContain(value);
+  });
+
+  test("lists public Rivet backups separately without awarding reputation", async () => {
+    const backup = claim(0);
+    backup.cellOutput.type!.args = ccc.hexFrom(
+      ccc.bytesConcat(
+        did.codeHash,
+        ccc.hashTypeToBytes(did.hashType),
+        rivetRepositoryBackupSchema.hash,
+      ),
+    );
+    backup.outputData = ClaimData.fromV1({
+      issuerId: trusted,
+      nonce: "0x" + "55".repeat(32),
+      issuedAt: BigInt(now),
+      payload: rivetRepositoryBackupSchema.example,
+    }).toHex();
+
+    const snapshot = parseExplore(await readExplore(fixture([backup]), now));
+    expect(snapshot.sources.rivet).toEqual({ cells: 1, accepted: 0 });
+    expect(snapshot.accepted).toBe(0);
   });
 
   test("groups issue dates by UTC day and retains older evidence only in totals", async () => {

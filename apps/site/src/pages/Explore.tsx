@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CKBOOST_VERIFIED_PARTNER, VELLUM_REPUTATION_POLICY } from "@vellum/scoring";
 import { ProviderMark } from "@vellum/ui";
 import {
+  Archive,
   ArrowUpRight,
   BadgeCheck,
   Boxes,
@@ -227,6 +228,7 @@ function SourceIcon({ source }: { source: Source }) {
     kweela: GraduationCap,
     crowdcell: CircleDollarSign,
     klaveroq: Milestone,
+    rivet: Archive,
     other: MoreHorizontal,
   }[source];
   return <Icon size={16} aria-hidden="true" />;
@@ -349,6 +351,13 @@ const integrations = [
     kind: "Registered schema",
     description: "Approved and settled milestones",
     href: docs + "/schemas/klaveroq.milestone-settlement.v1.md",
+    action: "View schema",
+  },
+  {
+    name: "Rivet",
+    kind: "Registered schema",
+    description: "Confirmed public repository backups",
+    href: docs + "/schemas/rivet.repository-backup.v1.md",
     action: "View schema",
   },
   {
