@@ -161,6 +161,8 @@ export type ReputationPolicyV10 = ReputationPolicyV9 & {
   };
 };
 
+export type ReputationPolicyV11 = ReputationPolicyV10;
+
 export type ReputationClaimReference = {
   claimId?: string;
   transactionHash: string;

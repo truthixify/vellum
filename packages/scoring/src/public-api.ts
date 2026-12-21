@@ -31,12 +31,14 @@ import {
   VELLUM_REPUTATION_POLICY,
   VELLUM_REPUTATION_POLICY_V8,
   VELLUM_REPUTATION_POLICY_V9,
+  VELLUM_REPUTATION_POLICY_V10,
 } from "./policy.js";
 import { scoreRivetBackups } from "./rivet.js";
 
 const githubIssuers = new Set<string>(VELLUM_REPUTATION_POLICY.github.issuerDids);
 const policyVersionSchema = z.enum([
   VELLUM_REPUTATION_POLICY.version,
+  VELLUM_REPUTATION_POLICY_V10.version,
   VELLUM_REPUTATION_POLICY_V9.version,
   VELLUM_REPUTATION_POLICY_V8.version,
 ]);
@@ -173,7 +175,10 @@ const ckboostPointsSchema = z
 
 const ckboostQuestEvidenceSchema = z
   .object({
-    registryVersion: z.literal(VELLUM_REPUTATION_POLICY.ckboost.registryVersion),
+    registryVersion: z.enum([
+      VELLUM_REPUTATION_POLICY.ckboost.registryVersion,
+      VELLUM_REPUTATION_POLICY_V10.ckboost.registryVersion,
+    ]),
     campaignTypeId: ckbHashSchema,
     campaignTitle: z.string().min(1).max(160).refine(hasOnlyLabelCharacters),
     questId: z.number().int().min(0).max(4_294_967_295),
@@ -668,8 +673,12 @@ const availableReputationSchema = z
           left.claim.transactionHash.localeCompare(right.claim.transactionHash) ||
           left.claim.outputIndex - right.claim.outputIndex,
       );
+    const ckboost =
+      value.policyVersion === VELLUM_REPUTATION_POLICY.version
+        ? VELLUM_REPUTATION_POLICY.ckboost
+        : VELLUM_REPUTATION_POLICY_V10.ckboost;
     const ckboostRegistry = new Map(
-      VELLUM_REPUTATION_POLICY.ckboost.eligibleQuests.map((quest) => [
+      ckboost.eligibleQuests.map((quest) => [
         ckboostQuestKey(quest.campaignTypeId, quest.questId),
         quest,
       ]),
@@ -690,9 +699,7 @@ const availableReputationSchema = z
       );
       const completionKey = `${quest.campaignTypeId}:${quest.questId}:${quest.ckboostUserTypeId}`;
       const scoreBefore = scoreCkboostQuestHistory(completionUnits, scoredCampaigns.size);
-      const units = registryEntry
-        ? VELLUM_REPUTATION_POLICY.ckboost.completionUnits[registryEntry.classification]
-        : -1;
+      const units = registryEntry ? ckboost.completionUnits[registryEntry.classification] : -1;
       completionUnits += Math.max(units, 0);
       if (units > 0) scoredCampaigns.add(quest.campaignTypeId);
       const scoreAfter = scoreCkboostQuestHistory(completionUnits, scoredCampaigns.size);
@@ -708,11 +715,12 @@ const availableReputationSchema = z
           : evidence.contributions.length === 1 &&
             contribution.category === "contribution" &&
             contribution.points === expectedPoints &&
-            contribution.ruleId === VELLUM_REPUTATION_POLICY.ckboost.contributionRuleId;
+            contribution.ruleId === ckboost.contributionRuleId;
       const unique = !completionKeys.has(completionKey);
       completionKeys.add(completionKey);
       return (
-        evidence.issuerDid === VELLUM_REPUTATION_POLICY.ckboost.issuerDids[0] &&
+        evidence.issuerDid === ckboost.issuerDids[0] &&
+        quest.registryVersion === ckboost.registryVersion &&
         registryEntry !== undefined &&
         quest.classification === registryEntry.classification &&
         quest.completionUnits === units &&
@@ -735,7 +743,8 @@ const availableReputationSchema = z
       const { payload, evidence } = candidate;
       const [contribution] = evidence.contributions;
       return (
-        value.policyVersion === VELLUM_REPUTATION_POLICY.version &&
+        (value.policyVersion === VELLUM_REPUTATION_POLICY.version ||
+          value.policyVersion === VELLUM_REPUTATION_POLICY_V10.version) &&
         !duplicate &&
         payload.backed_up_at <= evidence.issuedAt &&
         (points === 0

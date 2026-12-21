@@ -26,6 +26,7 @@ import {
   VELLUM_REPUTATION_POLICY_V7,
   VELLUM_REPUTATION_POLICY_V8,
   VELLUM_REPUTATION_POLICY_V9,
+  VELLUM_REPUTATION_POLICY_V10,
 } from "./policy.js";
 import { scoreRivetBackups } from "./rivet.js";
 import type {
@@ -40,6 +41,7 @@ import type {
   ReputationPolicyV8,
   ReputationPolicyV9,
   ReputationPolicyV10,
+  ReputationPolicyV11,
   ReputationRecencyBand,
   ReputationResult,
   ScoreReputationInput,
@@ -49,7 +51,8 @@ type ScoringPolicy =
   | ReputationPolicyV7
   | ReputationPolicyV8
   | ReputationPolicyV9
-  | ReputationPolicyV10;
+  | ReputationPolicyV10
+  | ReputationPolicyV11;
 
 type GithubCandidate = {
   claim: Claim;
@@ -580,6 +583,10 @@ export function scoreReputationV8(input: ScoreReputationInput): ReputationResult
 
 export function scoreReputationV9(input: ScoreReputationInput): ReputationResult {
   return scoreWithPolicy(input, VELLUM_REPUTATION_POLICY_V9);
+}
+
+export function scoreReputationV10(input: ScoreReputationInput): ReputationResult {
+  return scoreWithPolicy(input, VELLUM_REPUTATION_POLICY_V10);
 }
 
 function selectGithubWork(

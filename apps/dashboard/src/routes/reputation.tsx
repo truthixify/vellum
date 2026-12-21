@@ -373,8 +373,7 @@ function ReputationReport({ result }: { result: AvailableReputation }) {
           <strong>{formatDate(result.evaluatedAt)} UTC</strong>
         </div>
         <p>
-          {result.policyVersion === "vellum.reputation.v9" ||
-          result.policyVersion === "vellum.reputation.v10"
+          {result.policyVersion !== "vellum.reputation.v8"
             ? "Verified GitHub work can still count after 30 days. Community membership needs a fresh check every 30 days. Recency decreases as your last identity verification ages."
             : "Scores can change as claims expire or issuer status changes."}
         </p>

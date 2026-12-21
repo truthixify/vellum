@@ -362,7 +362,7 @@ function BuilderDocs() {
       <section id="score" className="docs-section">
         <h2>4. Understand the score</h2>
         <p>
-          Under <code>vellum.reputation.v10</code>, verified GitHub work still counts after the
+          Under <code>vellum.reputation.v11</code>, verified GitHub work still counts after the
           30-day snapshot expires. Each pull request counts once while you hold the evidence and a
           matching verified GitHub identity from a trusted issuer.
         </p>

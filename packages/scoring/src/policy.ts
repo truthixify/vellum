@@ -33,12 +33,14 @@ import type {
   ReputationPolicyV8,
   ReputationPolicyV9,
   ReputationPolicyV10,
+  ReputationPolicyV11,
 } from "./types.js";
 import {
   CKBOOST_HISTORY_SCORING,
   CKBOOST_QUEST_REGISTRY_V1,
   CKBOOST_QUEST_REGISTRY_V2,
   CKBOOST_QUEST_REGISTRY_V3,
+  CKBOOST_QUEST_REGISTRY_V4,
 } from "./ckboost.js";
 import { CKBOOST_VERIFIED_PARTNER, RIVET_VERIFIED_PARTNER } from "./partners.js";
 
@@ -504,4 +506,15 @@ export const VELLUM_REPUTATION_POLICY_V10 = Object.freeze({
   }),
 } as const satisfies ReputationPolicyV10);
 
-export const VELLUM_REPUTATION_POLICY = VELLUM_REPUTATION_POLICY_V10;
+export const VELLUM_REPUTATION_POLICY_V11 = Object.freeze({
+  ...VELLUM_REPUTATION_POLICY_V10,
+  version: "vellum.reputation.v11",
+  ckboost: Object.freeze({
+    ...VELLUM_REPUTATION_POLICY_V10.ckboost,
+    registryVersion: CKBOOST_QUEST_REGISTRY_V4.version,
+    eligibleQuests: CKBOOST_QUEST_REGISTRY_V4.quests,
+    contributionRuleId: "ckboost-completion-history.v11",
+  }),
+} as const satisfies ReputationPolicyV11);
+
+export const VELLUM_REPUTATION_POLICY = VELLUM_REPUTATION_POLICY_V11;

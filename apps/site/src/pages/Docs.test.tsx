@@ -60,7 +60,7 @@ describe("documentation site", () => {
     expect(builders).toContain('href="https://dashboard.usevellum.xyz/verify"');
     expect(builders).toContain('href="https://dashboard.usevellum.xyz/reputation"');
     expect(builders).toContain('href="/profile"');
-    expect(builders).toContain("vellum.reputation.v10");
+    expect(builders).toContain("vellum.reputation.v11");
     expect(builders).toContain("Each pull request counts once");
     expect(builders).toContain("Rivet backups earn 5 Contribution points");
     expect(builders).toContain("Discord and Telegram membership claims expire");
