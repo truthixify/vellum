@@ -12,6 +12,9 @@ on:
 
 permissions: {}
 
+env:
+  CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+
 concurrency:
   group: release-rust-sdk
   cancel-in-progress: false

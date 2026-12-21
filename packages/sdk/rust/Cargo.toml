@@ -1,7 +1,9 @@
 [package]
 name = "vellum-sdk"
 version = "0.1.0"
+# Molecule 0.9 generates Rust 2021 match patterns.
 edition = "2021"
+resolver = "3"
 rust-version = "1.92"
 license = "MIT"
 description = "Read, evaluate and build Vellum Claim Cell transactions on CKB"

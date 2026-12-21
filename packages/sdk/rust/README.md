@@ -7,6 +7,8 @@ and parser as Vellum's on-chain contract. It connects directly to CKB. The codec
 
 Use Rust 1.92 or newer. Add the SDK to your Cargo project with `cargo add vellum-sdk`.
 The crate includes the claim schema and parser. The JSON example below also uses `serde_json`.
+For Rust 1.92 through 1.94, use Cargo resolver 3 (the default for edition 2024 projects)
+so Cargo selects compatible CKB dependencies.
 
 ```toml
 [dependencies]
