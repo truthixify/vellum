@@ -145,7 +145,8 @@ should arrive with focused tests for both successful and rejected paths.
 
 The public site and dashboard deploy independently to Vercel from `apps/site` and `apps/dashboard`.
 Each app produces `dist` and includes an SPA rewrite for direct visits to client-side routes. The
-dashboard deployment also serves the stateless verification API described in
+public site serves the [social account lookup API](./docs/social-account-lookup.md) for GitHub,
+Telegram, Discord and Bluesky. The dashboard deployment serves the stateless verification API described in
 [`docs/verification-service.md`](./docs/verification-service.md) and the read-only reputation API
 described in [`docs/reputation-scoring.md`](./docs/reputation-scoring.md).
 
