@@ -1,6 +1,6 @@
 {
   "name": "@usevellum/sdk",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Typed Claim Cell APIs for Vellum and CKB applications.",
   "license": "MIT",
   "type": "module",
