@@ -464,6 +464,114 @@ describe("writeClaim issuer authorization", () => {
     expect(result.issuerSource).toEqual({ kind: "cell-dep", cellDepIndex: 0 });
   });
 
+  test("shares live reads within each pass and limits parallel dependency requests", async () => {
+    const issuer = cell({ byte: 0x71, type: issuerType() });
+    const subject = cell({ byte: 0x72, type: subjectType() });
+    const funding = cell({ byte: 0x73 });
+    const extra = Array.from({ length: 9 }, (_, index) => cell({ byte: 0x74, index }));
+    const group = cell({
+      byte: 0x75,
+      data: ccc.hexFrom(
+        ccc.mol.vector(ccc.OutPoint).encode([issuer, subject, ...extra].map((c) => c.outPoint)),
+      ),
+    });
+    const { client } = fakeClient({ cells: [issuer, subject, funding, group, ...extra] });
+    const reads: ccc.OutPoint[] = [];
+    const getLive = client.getCellLiveNoCache.bind(client);
+    let active = 0;
+    let peak = 0;
+    client.getCellLiveNoCache = async (outPoint, withData, includeTxPool) => {
+      reads.push(ccc.OutPoint.from(outPoint));
+      peak = Math.max(peak, ++active);
+      const value = await getLive(outPoint, withData, includeTxPool);
+      active--;
+      return value;
+    };
+    const result = await writeClaim({
+      issuerSigner: fakeSigner(client, [CONTROLLER_LOCK], [funding]),
+      scripts: SCRIPTS,
+      input: { ...BASE_INPUT, subject: { did: SUBJECT_DID } },
+      tx: {
+        cellDeps: [
+          { outPoint: extra[0].outPoint, depType: "code" },
+          { outPoint: group.outPoint, depType: "depGroup" },
+        ],
+      },
+    });
+
+    expect(result.issuerSource).toEqual({ kind: "cell-dep", cellDepIndex: 1 });
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(6);
+    for (const dep of [issuer, subject, group, ...extra]) {
+      expect(reads.filter((point) => point.eq(dep.outPoint))).toHaveLength(2);
+    }
+    const claimCode = ccc.OutPoint.from(CLAIM_TYPE_INFO.cellDeps[0].cellDep.outPoint);
+    expect(reads.filter((point) => point.eq(claimCode))).toHaveLength(1);
+  });
+
+  test("reports the original index of a malformed dep group in a later batch", async () => {
+    const direct = Array.from({ length: 7 }, (_, index) => cell({ byte: 0x71, index }));
+    const malformed = cell({ byte: 0x72, data: "0x01" });
+    const { client } = fakeClient({ cells: [...direct, malformed] });
+    await expect(
+      writeClaim({
+        issuerSigner: fakeSigner(client, [CONTROLLER_LOCK], []),
+        scripts: SCRIPTS,
+        input: BASE_INPUT,
+        tx: {
+          cellDeps: [
+            ...direct.map(({ outPoint }) => ({ outPoint, depType: "code" as const })),
+            { outPoint: malformed.outPoint, depType: "depGroup" },
+          ],
+        },
+      }),
+    ).rejects.toThrow("Cell dep group 7 has invalid OutPoint data");
+  });
+
+  test("rejects an issuer appearing both directly and in a dep group", async () => {
+    const issuer = cell({ byte: 0x71, type: issuerType() });
+    const group = cell({
+      byte: 0x72,
+      data: ccc.hexFrom(ccc.mol.vector(ccc.OutPoint).encode([issuer.outPoint])),
+    });
+    const { client } = fakeClient({ cells: [issuer, group] });
+    await expect(
+      writeClaim({
+        issuerSigner: fakeSigner(client, [CONTROLLER_LOCK], []),
+        scripts: SCRIPTS,
+        input: BASE_INPUT,
+        tx: {
+          cellDeps: [
+            { outPoint: issuer.outPoint, depType: "code" },
+            { outPoint: group.outPoint, depType: "depGroup" },
+          ],
+        },
+      }),
+    ).rejects.toThrow("conflicting transaction states");
+  });
+
+  test("rechecks group members that become unavailable during signer preparation", async () => {
+    const issuer = cell({ byte: 0x71, type: issuerType() });
+    const group = cell({
+      byte: 0x72,
+      data: ccc.hexFrom(ccc.mol.vector(ccc.OutPoint).encode([issuer.outPoint])),
+    });
+    const funding = cell({ byte: 0x73 });
+    const { client, cells } = fakeClient({ cells: [issuer, group, funding] });
+    const signer = fakeSigner(client, [CONTROLLER_LOCK], [funding], () => {
+      cells.delete(`${issuer.outPoint.txHash}:${issuer.outPoint.index}`);
+    });
+    await expect(
+      writeClaim({
+        issuerSigner: signer,
+        scripts: SCRIPTS,
+        input: BASE_INPUT,
+        tx: { cellDeps: [{ outPoint: group.outPoint, depType: "depGroup" }] },
+      }),
+    ).rejects.toThrow("Cell dep group 0 member");
+    expect(signer.prepareCount()).toBeGreaterThan(0);
+  });
+
   test("returns the final issuer dep index after signer preparation", async () => {
     const identity = cell({ byte: 0x4d, type: issuerType() });
     const funding = cell({ byte: 0x4e, capacity: 100_000_000_000n });

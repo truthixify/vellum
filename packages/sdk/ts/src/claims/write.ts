@@ -21,6 +21,7 @@ import type {
 } from "./types.js";
 
 const OutPointVec = ccc.mol.vector(ccc.OutPoint);
+const CELL_DEP_BATCH_SIZE = 6;
 
 type ResolvedScripts = {
   claimType: ccc.ScriptInfo;
@@ -213,45 +214,68 @@ async function loadInputs(tx: ccc.Transaction, client: ccc.Client): Promise<Load
   );
 }
 
+type ValidationContext = {
+  client: ccc.Client;
+  liveCells: Map<string, Promise<ccc.Cell | undefined>>;
+};
+
 async function requireCell(
-  client: ccc.Client,
-  outPoint: ccc.OutPointLike,
+  { client, liveCells }: ValidationContext,
+  outPoint: ccc.OutPoint,
   field: string,
 ): Promise<ccc.Cell> {
-  const cell = await client.getCellLiveNoCache(outPoint, true, true);
+  const key = outPointKey(outPoint);
+  let pending = liveCells.get(key);
+  if (!pending) {
+    pending = client.getCellLiveNoCache(outPoint, true, true);
+    liveCells.set(key, pending);
+  }
+  const cell = await pending;
   if (!cell) {
-    const value = ccc.OutPoint.from(outPoint);
-    throw new Error(`${field} ${value.txHash}:${value.index} is unavailable`);
+    throw new Error(`${field} ${key} is unavailable`);
   }
   return cell;
 }
 
-async function loadCellDeps(tx: ccc.Transaction, client: ccc.Client): Promise<LoadedCellDep[]> {
-  const loaded: LoadedCellDep[] = [];
+async function mapInBatches<T, R>(
+  items: T[],
+  read: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += CELL_DEP_BATCH_SIZE) {
+    const batch = items.slice(i, i + CELL_DEP_BATCH_SIZE);
+    results.push(...(await Promise.all(batch.map((item, offset) => read(item, i + offset)))));
+  }
+  return results;
+}
 
-  for (let cellDepIndex = 0; cellDepIndex < tx.cellDeps.length; cellDepIndex += 1) {
-    const cellDep = tx.cellDeps[cellDepIndex];
-    const root = await requireCell(client, cellDep.outPoint, "Cell dep");
-    if (cellDep.depType === "code") {
-      loaded.push({ cellDepIndex, cell: root });
-      continue;
+async function loadCellDeps(
+  tx: ccc.Transaction,
+  context: ValidationContext,
+): Promise<LoadedCellDep[]> {
+  const groups = await mapInBatches(tx.cellDeps, async (dep, cellDepIndex) => {
+    if (dep.depType === "code") {
+      return [{ cellDepIndex, outPoint: dep.outPoint, field: "Cell dep" }];
     }
-
+    const root = await requireCell(context, dep.outPoint, "Cell dep");
     let members: ccc.OutPoint[];
     try {
       members = OutPointVec.decode(root.outputData);
     } catch (error) {
       throw new Error(`Cell dep group ${cellDepIndex} has invalid OutPoint data`, { cause: error });
     }
-    for (const member of members) {
-      loaded.push({
-        cellDepIndex,
-        cell: await requireCell(client, member, `Cell dep group ${cellDepIndex} member`),
-      });
-    }
-  }
+    return members.map((outPoint) => ({
+      cellDepIndex,
+      outPoint,
+      field: `Cell dep group ${cellDepIndex} member`,
+    }));
+  });
 
-  return loaded;
+  // Repeated references still count separately when checking for ambiguous DID states.
+  return mapInBatches(groups.flat(), async ({ cellDepIndex, outPoint, field }) => ({
+    cellDepIndex,
+    cell: await requireCell(context, outPoint, field),
+  }));
 }
 
 function matchingOutputs(tx: ccc.Transaction, type: ccc.Script): number[] {
@@ -304,11 +328,11 @@ function rejectDidLockController(controller: ccc.Script, didLock: ccc.ScriptInfo
 
 async function selectSubjectController(
   tx: ccc.Transaction,
-  client: ccc.Client,
+  context: ValidationContext,
   identityType: ccc.Script,
 ): Promise<ccc.Script | undefined> {
-  const inputs = await loadInputs(tx, client);
-  const deps = await loadCellDeps(tx, client);
+  const inputs = await loadInputs(tx, context.client);
+  const deps = await loadCellDeps(tx, context);
   const inputMatches = inputs.filter(({ cell }) => cell.cellOutput.type?.eq(identityType));
   const outputMatches = matchingOutputs(tx, identityType);
 
@@ -338,7 +362,7 @@ async function selectSubjectController(
 
 async function resolveSubject(
   tx: ccc.Transaction,
-  client: ccc.Client,
+  context: ValidationContext,
   scripts: ResolvedScripts,
   subject: ClaimSubjectLike,
 ): Promise<SubjectResolution> {
@@ -360,11 +384,11 @@ async function resolveSubject(
     hashType: scripts.didCkb.hashType,
     args: subjectId,
   });
-  let controller = await selectSubjectController(tx, client, identityType);
+  let controller = await selectSubjectController(tx, context, identityType);
   if (!controller) {
-    const live = await findLiveIdentity(client, identityType, "subject");
+    const live = await findLiveIdentity(context.client, identityType, "subject");
     addDirectCellDep(tx, live);
-    controller = await selectSubjectController(tx, client, identityType);
+    controller = await selectSubjectController(tx, context, identityType);
     if (!controller) {
       throw new Error("Unable to anchor exactly one live subject did:ckb state");
     }
@@ -384,11 +408,11 @@ async function resolveSubject(
 
 async function selectIssuerFromTransaction(
   tx: ccc.Transaction,
-  client: ccc.Client,
+  context: ValidationContext,
   issuerType: ccc.Script,
 ): Promise<IssuerSelection | undefined> {
-  const inputs = await loadInputs(tx, client);
-  const deps = await loadCellDeps(tx, client);
+  const inputs = await loadInputs(tx, context.client);
+  const deps = await loadCellDeps(tx, context);
   const inputMatches = inputs.filter(({ cell }) => cell.cellOutput.type?.eq(issuerType));
   const outputMatches = matchingOutputs(tx, issuerType);
   const depMatches = deps.filter(({ cell }) => cell.cellOutput.type?.eq(issuerType));
@@ -435,15 +459,15 @@ async function selectIssuerFromTransaction(
 
 async function selectIssuer(
   tx: ccc.Transaction,
-  client: ccc.Client,
+  context: ValidationContext,
   issuerType: ccc.Script,
 ): Promise<IssuerSelection> {
-  const selected = await selectIssuerFromTransaction(tx, client, issuerType);
+  const selected = await selectIssuerFromTransaction(tx, context, issuerType);
   if (selected) {
     return selected;
   }
 
-  const live = await findLiveIdentity(client, issuerType, "issuer");
+  const live = await findLiveIdentity(context.client, issuerType, "issuer");
   const cellDepIndex = addDirectCellDep(tx, live);
   return {
     source: { kind: "cell-dep", cellDepIndex },
@@ -622,14 +646,14 @@ async function addRequiredScriptDeps(
 
 async function validateDidLockInputs(
   tx: ccc.Transaction,
-  client: ccc.Client,
+  context: ValidationContext,
   didLock: ccc.ScriptInfo | undefined,
   addresses: Map<ccc.Signer, readonly ccc.Address[]>,
 ): Promise<void> {
   if (!didLock) {
     return;
   }
-  const inputs = await loadInputs(tx, client);
+  const inputs = await loadInputs(tx, context.client);
   const groups = new Map<ccc.Hex, ccc.Script>();
   for (const { cell } of inputs) {
     const lock = cell.cellOutput.lock;
@@ -640,7 +664,7 @@ async function validateDidLockInputs(
   if (groups.size === 0) {
     return;
   }
-  const deps = await loadCellDeps(tx, client);
+  const deps = await loadCellDeps(tx, context);
 
   for (const lock of groups.values()) {
     const identityTypeHash = requireByteLength(lock.args, 32, "DID Lock args");
@@ -672,11 +696,11 @@ async function validateDidLockInputs(
 
 async function validateInputCoverage(
   tx: ccc.Transaction,
-  client: ccc.Client,
+  context: ValidationContext,
   didLock: ccc.ScriptInfo | undefined,
   addresses: Map<ccc.Signer, readonly ccc.Address[]>,
 ): Promise<void> {
-  const inputs = await loadInputs(tx, client);
+  const inputs = await loadInputs(tx, context.client);
   for (const { index, cell } of inputs) {
     if (didLock && sameScriptId(cell.cellOutput.lock, didLock)) {
       continue;
@@ -685,7 +709,7 @@ async function validateInputCoverage(
       throw new Error(`No supplied signer controls transaction input ${index}`);
     }
   }
-  await validateDidLockInputs(tx, client, didLock, addresses);
+  await validateDidLockInputs(tx, context, didLock, addresses);
 }
 
 function distinctSigners(signers: readonly ccc.Signer[]): ccc.Signer[] {
@@ -744,7 +768,7 @@ function sameIssuerState(left: IssuerSelection, right: IssuerSelection): boolean
 
 async function assertIdentityState(
   tx: ccc.Transaction,
-  client: ccc.Client,
+  context: ValidationContext,
   subject: SubjectResolution,
   issuerType: ccc.Script,
   issuer: IssuerSelection,
@@ -752,7 +776,7 @@ async function assertIdentityState(
 ): Promise<{ issuer: IssuerSelection; controllerInputIndex: number }> {
   let selectedIssuer: IssuerSelection | undefined;
   try {
-    selectedIssuer = await selectIssuerFromTransaction(tx, client, issuerType);
+    selectedIssuer = await selectIssuerFromTransaction(tx, context, issuerType);
   } catch (error) {
     throw new Error(`A signer changed the selected issuer DID state: ${messageFrom(error)}`, {
       cause: error,
@@ -770,7 +794,7 @@ async function assertIdentityState(
   }
   const controllerInputIndex = controllerInputIndexes[0];
   const controllerInput = tx.inputs[controllerInputIndex];
-  const controllerCell = await controllerInput.getCell(client);
+  const controllerCell = await controllerInput.getCell(context.client);
   if (!controllerCell.cellOutput.lock.eq(issuer.controller)) {
     throw new Error("A signer changed the issuer controller authorization input");
   }
@@ -780,7 +804,7 @@ async function assertIdentityState(
   }
   let subjectController: ccc.Script | undefined;
   try {
-    subjectController = await selectSubjectController(tx, client, subject.identityType);
+    subjectController = await selectSubjectController(tx, context, subject.identityType);
   } catch (error) {
     throw new Error(`A signer changed the selected subject DID state: ${messageFrom(error)}`, {
       cause: error,
@@ -825,14 +849,15 @@ export async function writeClaims<TPayload = unknown>(
   const client = props.issuerSigner.client;
   const scripts = await resolveScripts(client, props.scripts);
   let tx = ccc.Transaction.from(props.tx ?? {}).clone();
-  const subject = await resolveSubject(tx, client, scripts, firstInput.subject);
+  const initial: ValidationContext = { client, liveCells: new Map() };
+  const subject = await resolveSubject(tx, initial, scripts, firstInput.subject);
   const issuerId = requireByteLength(didToArgs(firstInput.issuerDid), 20, "issuer DID ID");
   const issuerType = ccc.Script.from({
     codeHash: scripts.didCkb.codeHash,
     hashType: scripts.didCkb.hashType,
     args: issuerId,
   });
-  const issuer = await selectIssuer(tx, client, issuerType);
+  const issuer = await selectIssuer(tx, initial, issuerType);
   if (scripts.didLock) {
     rejectDidLockController(issuer.controller, scripts.didLock);
   }
@@ -871,7 +896,7 @@ export async function writeClaims<TPayload = unknown>(
   });
 
   await addRequiredScriptDeps(tx, client, scripts, addresses, payerSigner);
-  await validateInputCoverage(tx, client, scripts.didLock, addresses);
+  await validateInputCoverage(tx, initial, scripts.didLock, addresses);
 
   for (const signer of signers) {
     if (signer !== payerSigner) {
@@ -888,13 +913,15 @@ export async function writeClaims<TPayload = unknown>(
     throw error;
   }
 
-  await validateInputCoverage(tx, client, scripts.didLock, addresses);
+  // Recheck liveness after signers have prepared and balanced the transaction.
+  const final: ValidationContext = { client, liveCells: new Map() };
+  await validateInputCoverage(tx, final, scripts.didLock, addresses);
   for (const { built, outputIndex } of claimOutputs) {
     assertClaimOutput(tx, outputIndex, built);
   }
   const finalState = await assertIdentityState(
     tx,
-    client,
+    final,
     subject,
     issuerType,
     issuer,
